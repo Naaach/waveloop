@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { engine } from '../engine/AudioEngine'
-import { player, audioData, viewport, setMarkers, setA, setB, commitMarkers, seek, scheduleSave } from '../stores/player'
+import { player, audioData, viewport, setMarkers, setA, setB, commitMarkers, seek, scheduleSave, playSelection } from '../stores/player'
 import { rangeMinMax, OVERVIEW_BINS } from '../waveform/peaks'
 import { STEPS, stepIndexFor, minorDivisions, decimalsFor, ticksIn, smoothstep } from '../waveform/ruler'
 import { formatTime } from '../waveform/format'
 import { toast, ui } from '../stores/ui'
 import { reduceMotion } from '../stores/settings'
 import { m } from '../i18n'
-import { ZoomIn, ZoomOut, Scan, Maximize2, Crosshair } from 'lucide-vue-next'
+import { ZoomIn, ZoomOut, Scan, Maximize2 } from 'lucide-vue-next'
 
 const RULER_H = 24
 const HANDLE_ZONE = 30 // franja inferior con las asas de A y B
@@ -380,6 +380,14 @@ function draw() {
     }
   }
 
+  // Mantener pulsado: línea donde empezará el trozo
+  if (mode === 'selectArmed') {
+    c.fillStyle = colors.ink
+    c.globalAlpha = 0.9
+    c.fillRect(armX - 1, RULER_H, 2, H - RULER_H)
+    c.globalAlpha = 1
+  }
+
   // Pestañas de selectores fuera de la vista
   const sideOf = (t: number) => (t < v.start ? 'left' : t > viewport.end ? 'right' : null)
   const na = hasData ? sideOf(player.a) : null
@@ -473,7 +481,7 @@ function frame(ts: number) {
     }
   }
   // Auto-desplazamiento al arrastrar un selector cerca del borde
-  if ((mode === 'marker' || mode === 'band') && dragX !== null && edgeArmed) {
+  if ((mode === 'marker' || mode === 'band' || mode === 'select') && dragX !== null && edgeArmed) {
     const edge = 28
     let d = 0
     if (dragX < edge) d = -(edge - dragX) * 0.6
@@ -503,6 +511,8 @@ function frame(ts: number) {
     }
   }
   if (viewport.tick(dt, reduceMotion() ? 0 : viewport.tau)) dirty = true
+  const all = viewport.target.pps <= viewport.minPps * 1.15
+  if (all !== showingAll.value) showingAll.value = all
   if (dirty) {
     dirty = false
     draw()
@@ -511,12 +521,23 @@ function frame(ts: number) {
 }
 
 // ---------- Gestos ----------
-type Mode = 'none' | 'pending' | 'pan' | 'markerPending' | 'marker' | 'bandPending' | 'band' | 'pinch' | 'markerPinch'
+type Mode = 'none' | 'pending' | 'pan' | 'markerPending' | 'marker' | 'bandPending' | 'band' | 'pinch' | 'markerPinch' | 'selectArmed' | 'select'
 let mode: Mode = 'none'
 const pointers = new Map<number, { x: number; y: number; type: string }>()
 let primaryId = -1
 let startX = 0, startY = 0, lastX = 0, downTime = 0
 let dragX: number | null = null
+// Marcar un trozo arrastrando (ratón) o manteniendo pulsado y arrastrando (táctil)
+const LONG_PRESS = 420 // ms
+let pressTimer: number | null = null
+let startHit: ReturnType<typeof hitTest> = 'wave'
+let selT0 = 0
+let selPrev: [number, number] = [0, 0]
+let armX = 0
+function clearPress() {
+  if (pressTimer !== null) clearTimeout(pressTimer)
+  pressTimer = null
+}
 /** El auto-desplazamiento en los bordes solo se activa tras salir de ellos una vez. */
 let edgeArmed = false
 let which: 'a' | 'b' = 'a'
@@ -569,6 +590,9 @@ function applyDrag(x: number) {
     const t = viewport.pxToTime(x + grab)
     if (which === 'a') setA(t)
     else setB(t)
+  } else if (mode === 'select') {
+    const t = Math.min(Math.max(viewport.pxToTime(x), 0), player.duration)
+    setMarkers(Math.min(selT0, t), Math.max(selT0, t))
   } else if (mode === 'band') {
     const len = bandB0 - bandA0
     let a = bandA0 + (viewport.pxToTime(x) - bandT0)
@@ -601,12 +625,31 @@ function onDown(e: PointerEvent) {
     const hit = hitTest(x, y, e.pointerType !== 'mouse')
     // Agarrar no mueve nada: solo cuando el dedo se desplaza de verdad (evita
     // que un toque o el temblor del dedo cambie A/B).
+    startHit = hit
     if (hit === 'a' || hit === 'b') {
       mode = 'markerPending'
       which = hit
     } else if (hit === 'band') mode = 'bandPending'
-    else mode = 'pending'
+    else {
+      mode = 'pending'
+      // Táctil: mantener pulsado sobre la onda prepara el marcado de un trozo
+      if (e.pointerType !== 'mouse' && hit === 'wave' && audioData.peaks) {
+        clearPress()
+        pressTimer = window.setTimeout(() => {
+          pressTimer = null
+          if (mode !== 'pending' || pointers.size !== 1) return
+          mode = 'selectArmed'
+          armX = startX
+          selT0 = viewport.pxToTime(startX)
+          selPrev = [player.a, player.b]
+          navigator.vibrate?.(12)
+          dirty = true
+        }, LONG_PRESS)
+      }
+    }
   } else if (pointers.size === 2) {
+    clearPress()
+    if (mode === 'select' || mode === 'selectArmed') setMarkers(selPrev[0], selPrev[1])
     pinchDist = dist()
     pinchPps = viewport.current.pps
     if (mode === 'marker' || mode === 'markerPending') {
@@ -629,7 +672,7 @@ function onMove(e: PointerEvent) {
     if (e.pointerType === 'mouse') {
       hoverX = x
       const hit = hitTest(x, y, false)
-      cv.value!.style.cursor = hit === 'a' || hit === 'b' ? 'ew-resize' : hit === 'band' ? 'grab' : 'default'
+      cv.value!.style.cursor = hit === 'a' || hit === 'b' ? 'ew-resize' : hit === 'band' || hit === 'ruler' ? 'grab' : 'crosshair'
       dirty = true
     }
     return
@@ -638,7 +681,21 @@ function onMove(e: PointerEvent) {
   lastInteraction = performance.now()
   const slop = e.pointerType === 'mouse' ? 5 : 10
   const dragSlop = e.pointerType === 'mouse' ? 3 : 8
-  if (mode === 'pending' && Math.abs(x - startX) > slop) mode = 'pan'
+  if (mode === 'pending' && Math.abs(x - startX) > slop) {
+    clearPress()
+    // Ratón sobre la onda: arrastrar marca un trozo. Táctil o sobre la regla: desplaza.
+    if (e.pointerType === 'mouse' && startHit === 'wave' && audioData.peaks) {
+      mode = 'select'
+      selT0 = viewport.pxToTime(startX)
+      selPrev = [player.a, player.b]
+      edgeArmed = true
+    } else mode = 'pan'
+  }
+  if (mode === 'pending' && Math.abs(y - startY) > slop) clearPress()
+  if (mode === 'selectArmed' && Math.abs(x - startX) > dragSlop) {
+    mode = 'select'
+    edgeArmed = true
+  }
   if (e.pointerId === primaryId && (mode === 'markerPending' || mode === 'bandPending') && Math.abs(x - startX) > dragSlop) {
     // Empieza el arrastre desde donde está el dedo ahora: sin salto.
     if (mode === 'markerPending') {
@@ -655,6 +712,9 @@ function onMove(e: PointerEvent) {
   if (mode === 'pan' && e.pointerId === primaryId) {
     viewport.panPx(-(x - lastX))
     lastX = x
+  } else if (mode === 'select' && e.pointerId === primaryId) {
+    dragX = x
+    applyDrag(x)
   } else if ((mode === 'marker' || mode === 'band') && e.pointerId === primaryId) {
     dragX = x
     if (x > 40 && x < W - 40) edgeArmed = true
@@ -678,7 +738,19 @@ function onUp(e: PointerEvent) {
   pointers.delete(e.pointerId)
   lastInteraction = performance.now()
   dirty = true
-  if (mode === 'pending' && e.pointerId === primaryId) {
+  clearPress()
+  if (mode === 'select' && e.pointerId === primaryId) {
+    // Trozo marcado: suena en bucle. Demasiado corto = era un clic.
+    if (player.b - player.a >= 0.1) playSelection(player.a, player.b)
+    else {
+      setMarkers(selPrev[0], selPrev[1])
+      seek(viewport.pxToTime(x))
+    }
+    mode = 'none'
+    dragX = null
+  } else if (mode === 'selectArmed') {
+    mode = 'none'
+  } else if (mode === 'pending' && e.pointerId === primaryId) {
     const quick = performance.now() - downTime < 350 && Math.abs(x - startX) < 10 && Math.abs(y - startY) < 12
     if (quick && audioData.peaks) {
       const now = performance.now()
@@ -730,6 +802,8 @@ function onUp(e: PointerEvent) {
 function onCancel(e: PointerEvent) {
   if (!pointers.has(e.pointerId)) return
   pointers.delete(e.pointerId)
+  clearPress()
+  if (mode === 'select' || mode === 'selectArmed') setMarkers(selPrev[0], selPrev[1])
   if (mode === 'marker' || mode === 'band' || mode === 'markerPinch') commitMarkers(mode === 'band' ? 'both' : which)
   if (pointers.size === 0) {
     mode = 'none'
@@ -814,6 +888,8 @@ function bringMarker(m: 'a' | 'b') {
   lastInteraction = performance.now()
 }
 const loopTooSmall = computed(() => player.b - player.a <= 0)
+/** ¿Se ve (casi) toda la canción? Decide si el botón ofrece «Ver A–B» o «Ver toda». */
+const showingAll = ref(true)
 
 // ---------- Ciclo de vida ----------
 let ro: ResizeObserver | null = null
@@ -879,15 +955,10 @@ watch(
       </div>
     </div>
     <div class="toolbar">
-      <div class="group">
-        <button class="flat" :title="`${m.wave.zoomOut} (−)`" :aria-label="m.wave.zoomOut" @click="zoomBy(0.5)"><ZoomOut /></button>
-        <button class="flat" :title="`${m.wave.zoomIn} (+)`" :aria-label="m.wave.zoomIn" @click="zoomBy(2)"><ZoomIn /></button>
-        <button class="flat" :disabled="loopTooSmall" :title="m.wave.fitLoopTitle" @click="zoomLoop"><Scan /> {{ m.wave.fitLoop }}</button>
-        <button class="flat" :title="m.wave.fitAllTitle" @click="zoomAll"><Maximize2 /> {{ m.wave.fitAll }}</button>
-      </div>
-      <button class="key small" :class="{ down: player.follow }" :aria-pressed="player.follow" :title="m.wave.followTitle" @click="player.follow = !player.follow">
-        <Crosshair /> {{ m.wave.follow }}
-      </button>
+      <button class="flat" :title="`${m.wave.zoomOut} (−)`" :aria-label="m.wave.zoomOut" @click="zoomBy(0.5)"><ZoomOut /></button>
+      <button class="flat" :title="`${m.wave.zoomIn} (+)`" :aria-label="m.wave.zoomIn" @click="zoomBy(2)"><ZoomIn /></button>
+      <button v-if="showingAll" class="flat" :disabled="loopTooSmall" :title="m.wave.fitLoopTitle" @click="zoomLoop"><Scan /> {{ m.wave.fitLoop }}</button>
+      <button v-else class="flat" :title="m.wave.fitAllTitle" @click="zoomAll"><Maximize2 /> {{ m.wave.fitAll }}</button>
     </div>
   </section>
 </template>
@@ -979,8 +1050,7 @@ watch(
 .toolbar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  gap: 2px;
 }
 .group {
   display: flex;

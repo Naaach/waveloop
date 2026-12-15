@@ -128,7 +128,7 @@ function applyState(st: SongState | undefined, duration: number) {
   player.tuningFrom = st?.tuningFromHz ?? 440
   player.tuningTo = st?.tuningToHz ?? 440
   player.volume = st?.volume ?? 1
-  player.follow = st?.follow ?? settings.followByDefault
+  player.follow = settings.followByDefault
   player.snapZero = settings.snapByDefault
   training.active = false
   training.finished = false
@@ -232,6 +232,20 @@ export function setMarkerTime(which: 'a' | 'b', t: number) {
   if (which === 'a') setA(t)
   else setB(t)
   commitMarkers(which, false)
+}
+
+/**
+ * Trozo recién marcado arrastrando sobre la onda: pasa a ser la selección de
+ * trabajo (sin tocar los bucles guardados), se activa Repetir y suena desde A.
+ */
+export function playSelection(a: number, b: number) {
+  player.activeLoopId = null
+  setMarkers(a, b)
+  commitMarkers('both')
+  engine.setLoop(player.a, player.b, true)
+  engine.play(player.a)
+  player.position = engine.position()
+  scheduleSave()
 }
 
 export function setLoopEnabled(on: boolean) {
@@ -550,7 +564,10 @@ export async function flushState() {
   await store.putSongState(state)
 }
 
-watch(() => player.follow, scheduleSave)
+watch(
+  () => settings.followByDefault,
+  (v) => (player.follow = v),
+)
 watch(
   () => settings.snapByDefault,
   (v) => (player.snapZero = v),
