@@ -2,7 +2,7 @@
 
 > Reproductor A/B para practicar música: bucles precisos al milisegundo, bajada de velocidad progresiva sin perder el tono, cambio opcional de afinación de referencia (440 Hz → 432, 442…) y una forma de onda con zoom fluido. PWA instalable, offline, mismo código en todas las plataformas.
 
-Versión del documento: 1.5 · 2026-12-15
+Versión del documento: 1.6 · 2026-12-15
 
 ---
 
@@ -246,6 +246,34 @@ El nodo expone `inputTime` (posición en el buffer de entrada) actualizado por `
 - Es independiente de la velocidad: se puede bajar al 70 % y a la vez escuchar en 442 Hz.
 - `tonalityHz` por defecto (8000) y `formantCompensation` desactivado: es lo que mejor conserva el timbre de instrumentos en desplazamientos tan pequeños.
 - Un botón "Original" devuelve destino = origen (0 cents).
+
+### 5.7b Calidad en bucle: tres voces (implementado)
+
+El problema era que, en bucle, todo pasaba por el estirador en tiempo real: algo de emborronado incluso al 100 %, CPU constante (posibles microcortes en móvil) y un empalme B→A procesado en cada vuelta. Ahora el motor reparte la reproducción entre tres voces, todas siguiendo el mismo modelo de tiempo (el cabezal cuadra con el audio a ~3 ms):
+
+| Situación | Voz | Calidad / coste |
+|---|---|---|
+| 100 % y sin cambio de afinación, sin bucle | **Audio original** (`AudioBufferSourceNode`) | Idéntico al archivo, CPU ≈ 0 |
+| Bucle activo y ya preparado | **Bucle precalculado** en bucle nativo | Sin cortes, exacto a la muestra, CPU ≈ 0 |
+| Resto (o mientras se prepara el bucle) | **Estirador en tiempo real** (preset `default`) | Como antes |
+
+**Cómo se prepara el bucle** (`src/engine/loopRender.ts`):
+
+- **Al 100 %:** se copia A–B del original y se funde el final (6 ms, potencia constante) con el audio real de justo antes de A. Es instantáneo; mientras arrastras A/B suena el bucle nativo del navegador y el fundido se monta al soltar (120 ms).
+- **Con velocidad o afinación:** se procesa en un `OfflineAudioContext` (su propio hilo, no bloquea la interfaz) con el **mismo mecanismo de bucle del estirador** que en tiempo real: al llegar a B salta a A leyendo el audio real de alrededor. Se graba una vuelta completa **empezando en la mitad del bucle**, de modo que el corte del búfer cae en una zona continua. Allí se busca, a ±12 ms, el punto de mayor correlación de fase, se funde 20 ms en lineal y se rota el búfer para que empiece en A. La duración real del búfer (±12 ms respecto a B) la usa el modelo de tiempo, así que el cabezal no se descuadra vuelta a vuelta.
+- Las voces cambian con fundidos de 5 ms. Si el bucle termina de prepararse mientras suena el estirador, se pasa a él sin alterar los cambios ya programados.
+- Caché de los últimos 6 bucles. En el **modo entrenar** se prepara de antemano el bucle a la siguiente velocidad, así cada subida entra ya sobre el búfer limpio.
+
+**Medido** (grabando la salida real, tono puro de 440 Hz, bucle de 1,0137 s que no coincide con el periodo):
+
+| | Pureza mediana | Peor ventana (empalme) |
+|---|---|---|
+| Antes, 100 % (estirador) | 51,5 dB | 51,3 dB |
+| Ahora, 100 % (original + fundido) | 71,9 dB | 48,3 dB |
+| Antes, 70 % (estirador en bucle) | 49,9 dB | 49,5 dB |
+| Ahora, 70 % (precalculado) | 50,0 dB | 49,6 dB |
+
+Un bucle de 10 s al 60 % se prepara en ~0,9 s en escritorio, sin tareas largas en el hilo principal. Coste en memoria: además de los datos del estirador, se conserva el `AudioBuffer` decodificado (para la voz original y para preparar bucles).
 
 ### 5.8 Memoria
 

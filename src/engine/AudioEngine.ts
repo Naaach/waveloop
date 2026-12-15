@@ -1,10 +1,14 @@
 import SignalsmithStretch, { type StretchNode } from 'signalsmith-stretch'
+import { renderLoop, buildPlainLoop, keyOf, isPlain, type LoopKey } from './loopRender'
 
 /**
  * Motor de audio de WaveLoop. Sin dependencias de Vue.
  *
- * - Signalsmith Stretch (WASM + AudioWorklet) reproduce el buffer, hace el bucle A/B
- *   dentro del worklet (precisión de muestra) y cambia la velocidad sin tocar el tono.
+ * Tres "voces" se reparten la reproducción, siempre siguiendo el mismo modelo de tiempo:
+ * - Audio original (AudioBufferSourceNode) al 100 % y sin cambio de afinación.
+ * - Bucle precalculado (ver loopRender.ts) con el bucle activo: sin cortes en B→A.
+ * - Signalsmith Stretch en tiempo real (WASM + AudioWorklet) para todo lo demás y
+ *   mientras se precalcula el bucle.
  * - La posición del cabezal se calcula con un modelo determinista de los mismos
  *   segmentos que programamos en el worklet: así el cabezal se mueve liso a 60 fps
  *   sin esperar mensajes del hilo de audio.
@@ -27,17 +31,38 @@ interface Segment {
   active: boolean
   loopStart: number
   loopEnd: number
+  /** Fin efectivo cuando suena el bucle precalculado (su duración exacta puede diferir unos ms de B). */
+  voiceLoopEnd?: number
 }
 
 type Listener = () => void
 type WrapListener = (wrapTime: number) => void
 
 const MIN_LOOP = 0.05
+const FADE = 0.005 // s, fundido al cambiar de voz
+const CACHE_MAX = 6
+
+interface Voice {
+  src: AudioBufferSourceNode
+  gain: GainNode
+  start: number
+}
 
 export class AudioEngine {
   ctx: AudioContext | null = null
   private node: StretchNode | null = null
   private gain: GainNode | null = null
+  private stretchGain: GainNode | null = null
+  private audio: AudioBuffer | null = null
+  private voices: Voice[] = []
+  private loopCache = new Map<string, AudioBuffer>()
+  private plainLoop: { k: string; buf: AudioBuffer } | null = null
+  private plainTimer: number | null = null
+  private rendering: string | null = null
+  private queued: LoopKey | null = null
+  private renderTimer: number | null = null
+  /** Qué voz suena ahora (para depurar y para la interfaz). */
+  voice: 'original' | 'bucle' | 'tiempo real' | 'ninguna' = 'ninguna'
   private initPromise: Promise<void> | null = null
   private segs: Segment[] = [{ output: 0, input: 0, rate: 1, active: false, loopStart: 0, loopEnd: 0 }]
   private lead = 0.05
@@ -104,9 +129,12 @@ export class AudioEngine {
         this.state = 'error'
         this.emit()
       }
-      await node.configure({ blockMs: 100, splitComputation: true })
+      await node.configure({ blockMs: null, preset: 'default', splitComputation: true })
       const gain = ctx.createGain()
-      node.connect(gain).connect(ctx.destination)
+      const stretchGain = ctx.createGain()
+      stretchGain.gain.value = 0
+      node.connect(stretchGain).connect(gain).connect(ctx.destination)
+      this.stretchGain = stretchGain
       const latency = await node.latency()
       // Programar los cambios un poco por delante para que entren limpios.
       this.lead = Math.min(Math.max(latency * 0.6, 0.03), 0.15)
@@ -132,6 +160,10 @@ export class AudioEngine {
       const ctx = this.ctx!
       const node = this.node!
       this.pauseInternal()
+      this.stopVoices(0)
+      this.loopCache.clear()
+      this.plainLoop = null
+      this.queued = null
       await node.dropBuffers()
       const audio = await ctx.decodeAudioData(data)
       const channels = Math.min(audio.numberOfChannels, 2)
@@ -145,6 +177,7 @@ export class AudioEngine {
         for (let i = 0; i < len; i++) mono[i] = (l[i] + r[i]) * 0.5
       }
       await node.addBuffers(copies, copies.map((c) => c.buffer))
+      this.audio = audio
       this.duration = audio.duration
       this.sampleRate = audio.sampleRate
       this.loopA = 0
@@ -164,6 +197,9 @@ export class AudioEngine {
 
   unload() {
     this.pauseInternal()
+    this.stopVoices(0)
+    this.loopCache.clear()
+    this.audio = null
     this.node?.dropBuffers()
     this.duration = 0
     this.state = 'idle'
@@ -182,8 +218,9 @@ export class AudioEngine {
     const seg = this.segAt(t)
     if (!seg.active) return seg.input
     let p = seg.input + Math.max(0, t - seg.output) * seg.rate
-    const len = seg.loopEnd - seg.loopStart
-    if (len > 0 && p >= seg.loopEnd) p = seg.loopStart + ((p - seg.loopStart) % len)
+    const end = seg.voiceLoopEnd ?? seg.loopEnd
+    const len = end - seg.loopStart
+    if (len > 0 && p >= end) p = seg.loopStart + ((p - seg.loopStart) % len)
     return p
   }
 
@@ -241,7 +278,7 @@ export class AudioEngine {
       if (this.pendingRate && this.pendingRate.at >= T) this.pendingRate = null
     }
     const prev = this.segAt(T)
-    const next: Segment = { ...prev, input: this.inputAt(T), ...changes, output: T }
+    const next: Segment = { ...prev, input: this.inputAt(T), ...changes, output: T, voiceLoopEnd: undefined }
     const kept = this.segs.filter((s) => s.output < T)
     // Conservar solo el segmento vigente y el nuevo.
     const now = this.ctx.currentTime
@@ -249,16 +286,207 @@ export class AudioEngine {
     if (!kept.length) kept.push({ ...prev })
     kept.push(next)
     this.segs = kept
-    this.node.schedule({
-      outputTime: T,
-      output: T,
-      active: next.active,
-      input: next.input,
-      rate: next.rate,
-      semitones: this.semitones,
-      loopStart: next.loopStart,
-      loopEnd: next.loopEnd,
-    })
+    this.route(next, T)
+  }
+
+  // ---------- Voces ----------
+
+  /** Decide qué voz suena desde T para el segmento dado y la programa. */
+  private route(seg: Segment, T: number) {
+    const ctx = this.ctx!, node = this.node!, sg = this.stretchGain!.gain
+    // Lo que estaba programado desde T deja paso a lo nuevo (con un fundido corto)
+    this.stopVoices(T)
+    const stretchOn = (from: number, until?: number) => {
+      node.schedule({ outputTime: from, output: from, active: true, input: seg.input, rate: seg.rate, semitones: this.semitones, loopStart: seg.loopStart, loopEnd: seg.loopEnd })
+      sg.cancelScheduledValues(from)
+      sg.setValueAtTime(0, from)
+      sg.linearRampToValueAtTime(1, from + FADE)
+      if (until !== undefined) stretchOff(until)
+    }
+    const stretchOff = (from: number) => {
+      node.schedule({ outputTime: from, output: from, active: false })
+      sg.cancelScheduledValues(from)
+      sg.setValueAtTime(sg.value > 0 || from > ctx.currentTime ? 1 : 0, from)
+      sg.linearRampToValueAtTime(0, from + FADE)
+    }
+
+    if (!seg.active) {
+      stretchOff(T)
+      this.voice = 'ninguna'
+      return
+    }
+    const p = seg.input
+    const plain = isPlain(seg.rate, this.semitones)
+    const loop = seg.loopEnd - seg.loopStart >= MIN_LOOP
+    const loopBuf = loop ? this.loopBuffer({ a: seg.loopStart, b: seg.loopEnd, rate: seg.rate, semitones: this.semitones }) : null
+
+    if (loop && loopBuf && p < seg.loopEnd) {
+      // El modelo de tiempo usa la duración exacta del búfer: el cabezal no se descuadra
+      seg.voiceLoopEnd = seg.loopStart + loopBuf.duration * seg.rate
+      if (p >= seg.loopStart) {
+        stretchOff(T)
+        this.startVoice(loopBuf, T, (p - seg.loopStart) / seg.rate, true)
+      } else {
+        // Antes de A: suena la canción hasta llegar a A y ahí entra el bucle
+        const tA = T + (seg.loopStart - p) / seg.rate
+        if (plain) {
+          stretchOff(T)
+          this.startVoice(this.audio!, T, p, false, tA)
+        } else stretchOn(T, tA)
+        this.startVoice(loopBuf, tA, 0, true)
+      }
+      this.voice = 'bucle'
+    } else if (plain && this.prerender) {
+      // Audio original. Con bucle (aún sin empalme preparado): bucle nativo del navegador.
+      stretchOff(T)
+      this.startVoice(this.audio!, T, p, false, undefined, loop && p < seg.loopEnd ? [seg.loopStart, seg.loopEnd] : undefined)
+      this.voice = 'original'
+    } else {
+      stretchOn(T)
+      this.voice = 'tiempo real'
+    }
+  }
+
+  private startVoice(buffer: AudioBuffer, when: number, offset: number, loop: boolean, stopAt?: number, nativeLoop?: [number, number]) {
+    const ctx = this.ctx!
+    const src = ctx.createBufferSource()
+    src.buffer = buffer
+    src.loop = loop
+    if (nativeLoop) {
+      src.loop = true
+      src.loopStart = nativeLoop[0]
+      src.loopEnd = nativeLoop[1]
+    }
+    const g = ctx.createGain()
+    g.gain.setValueAtTime(0, when)
+    g.gain.linearRampToValueAtTime(1, when + FADE)
+    src.connect(g).connect(this.gain!)
+    const off = loop ? offset % buffer.duration : offset
+    src.start(when, Math.max(0, off))
+    const v: Voice = { src, gain: g, start: when }
+    src.onended = () => {
+      this.voices = this.voices.filter((x) => x !== v)
+      g.disconnect()
+    }
+    if (stopAt !== undefined) this.fadeOut(v, stopAt)
+    this.voices.push(v)
+  }
+
+  private fadeOut(v: Voice, at: number) {
+    v.gain.gain.cancelScheduledValues(at)
+    v.gain.gain.setValueAtTime(1, at)
+    v.gain.gain.linearRampToValueAtTime(0, at + FADE)
+    try {
+      v.src.stop(at + FADE)
+    } catch {
+      /* ya parada */
+    }
+  }
+
+  /** Para las voces desde `at`: las que aún no han empezado se cancelan. */
+  private stopVoices(at: number) {
+    for (const v of this.voices) {
+      if (at === 0 || v.start >= at) {
+        try {
+          v.src.stop()
+        } catch {
+          /* ya parada */
+        }
+      } else this.fadeOut(v, at)
+    }
+  }
+
+  /** Bucle precalculado listo para estos parámetros, o null (y se pide). */
+  /** Solo para comparar en pruebas: false = comportamiento antiguo (bucle en el estirador). */
+  prerender = true
+
+  private loopBuffer(key: LoopKey): AudioBuffer | null {
+    if (!this.prerender) return null
+    const k = keyOf(key)
+    // Al 100 % sin afinación el bucle es solo copiar audio y fundir el empalme.
+    // Se monta cuando A/B dejan de moverse (mientras tanto, bucle nativo del navegador).
+    if (isPlain(key.rate, key.semitones) && this.audio) {
+      if (this.plainLoop?.k === k) return this.plainLoop.buf
+      if (this.plainTimer !== null) clearTimeout(this.plainTimer)
+      const audio = this.audio
+      this.plainTimer = window.setTimeout(() => {
+        this.plainTimer = null
+        if (audio !== this.audio) return
+        this.plainLoop = { k, buf: buildPlainLoop(audio, key) }
+        this.onLoopReady(k)
+      }, 120)
+      return null
+    }
+    const hit = this.loopCache.get(k)
+    if (hit) return hit
+    this.requestLoop(key, false)
+    return null
+  }
+
+  /** Pide precalcular un bucle (con retardo si viene de un arrastre). */
+  requestLoop(key: LoopKey, immediate: boolean) {
+    if (!this.audio || this.loopCache.has(keyOf(key))) return
+    if (this.renderTimer !== null) clearTimeout(this.renderTimer)
+    this.renderTimer = null
+    if (immediate) {
+      this.queued = key
+      void this.pump()
+    } else {
+      this.renderTimer = window.setTimeout(() => {
+        this.renderTimer = null
+        this.queued = key
+        void this.pump()
+      }, 180)
+    }
+  }
+
+  /** Prepara de antemano el bucle actual a otra velocidad (modo entrenar). */
+  prepareLoop(rate: number) {
+    if (this.loopB - this.loopA < MIN_LOOP) return
+    const key = { a: this.loopA, b: this.loopB, rate, semitones: this.semitones }
+    if (isPlain(rate, this.semitones)) {
+      // Al 100 %: montarlo ya (es solo copiar audio)
+      if (this.audio && this.plainLoop?.k !== keyOf(key)) this.plainLoop = { k: keyOf(key), buf: buildPlainLoop(this.audio, key) }
+      return
+    }
+    if (this.loopCache.has(keyOf(key))) return
+    this.queued = key
+    void this.pump()
+  }
+
+  private async pump(): Promise<void> {
+    if (this.rendering || !this.queued || !this.audio) return
+    const key = this.queued
+    this.queued = null
+    const k = keyOf(key)
+    if (this.loopCache.has(k)) return this.pump()
+    this.rendering = k
+    const audio = this.audio
+    try {
+      const buf = await renderLoop(audio, key)
+      if (audio !== this.audio) return
+      this.loopCache.set(k, buf)
+      while (this.loopCache.size > CACHE_MAX) this.loopCache.delete(this.loopCache.keys().next().value!)
+      this.onLoopReady(k)
+    } catch (err) {
+      console.warn('No se ha podido precalcular el bucle', err)
+    } finally {
+      this.rendering = null
+      if (this.queued) void this.pump()
+    }
+  }
+
+  /** Si el bucle recién calculado es el que suena, pasar a él sin tocar el plan. */
+  private onLoopReady(k: string) {
+    if (!this.ctx || !this.playing || this.voice === 'bucle') return
+    const T = this.ctx.currentTime + this.lead
+    const cur = this.segAt(T)
+    if (keyOf({ a: cur.loopStart, b: cur.loopEnd, rate: cur.rate, semitones: this.semitones }) !== k) return
+    // Re-programar desde T conservando los cambios futuros (p. ej. una subida del modo entrenar)
+    const future = this.segs.filter((s) => s.output > T)
+    this.route({ ...cur, input: this.inputAt(T), output: T }, T)
+    for (const f of future) this.route(f, f.output)
+    this.emit()
   }
 
   private loopFields(): Pick<Segment, 'loopStart' | 'loopEnd'> {
@@ -378,7 +606,7 @@ export class AudioEngine {
     const seg = this.segAt(now)
     if (!seg.active || seg.loopEnd - seg.loopStart <= 0) return
     const p = this.inputAt(now)
-    const wrapAt = now + (seg.loopEnd - p) / seg.rate
+    const wrapAt = now + ((seg.voiceLoopEnd ?? seg.loopEnd) - p) / seg.rate
     // Anunciar con margen para poder programar cambios justo en el salto
     if (wrapAt - now < this.lead + 0.12 && wrapAt - now > 0.01) {
       this.announcedWrap = wrapAt

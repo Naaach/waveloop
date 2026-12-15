@@ -450,6 +450,13 @@ export function startTraining() {
   training.active = true
   engine.setLoop(player.a, player.b, true)
   engine.play(player.a)
+  prepareNextStep()
+}
+
+/** Precalcula de antemano el bucle a la siguiente velocidad del plan (sin cortes al subir). */
+function prepareNextStep() {
+  const pct = Math.round(engine.rate * 100)
+  if (pct < training.targetPct) engine.prepareLoop(Math.min(pct + training.stepPct, training.targetPct) / 100)
 }
 
 export function stopTraining() {
@@ -477,6 +484,7 @@ engine.onWrap(() => {
     player.rate = engine.rate
     training.reps = 0
     training.pendingPct = null
+    prepareNextStep()
     if (pct >= training.targetPct) {
       training.active = false
       training.finished = true
