@@ -431,6 +431,8 @@ export const training = reactive({
   total: 0,
   pendingPct: null as number | null,
   finished: false,
+  /** Velocidad a la que empezó esta sesión (para dibujar los escalones). */
+  runStart: 60,
 })
 
 export function setTrainingOption(key: 'startPct' | 'stepPct' | 'every' | 'targetPct', value: number) {
@@ -441,9 +443,10 @@ export function setTrainingOption(key: 'startPct' | 'stepPct' | 'every' | 'targe
   scheduleSave()
 }
 
-export function startTraining() {
+export function startTraining(fromPct?: number) {
   if (player.status !== 'ready' || player.b - player.a < MIN_LOOP) return
-  const start = Math.min(training.startPct, training.targetPct)
+  const start = Math.min(fromPct ?? training.startPct, training.targetPct)
+  training.runStart = start
   setRatePct(start)
   training.reps = 0
   training.total = 0

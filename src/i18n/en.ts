@@ -136,6 +136,8 @@ export const en: Messages = {
     slider: 'Speed',
     down: (n: number) => `Down ${n} %`,
     up: (n: number) => `Up ${n} %`,
+    auto: 'Auto speed-up',
+    autoPlan: (step: number, every: number, target: number) => `+${step} % every ${every} ${every === 1 ? 'pass' : 'passes'} up to ${target} %`,
   },
   tuning: {
     title: 'Tuning',
@@ -172,8 +174,8 @@ export const en: Messages = {
     stop: 'Stop',
     hint: 'Uses the active loop and starts from A. You can keep moving A and B while practising.',
     goal: (p: number) => `Target reached: ${p} %. The loop keeps playing at that speed.`,
-    stoppedNeedsLoop: 'Practice stopped: it needs Repeat A–B on.',
-    stoppedLoopOff: 'Practice stopped: Repeat A–B was turned off.',
+    stoppedNeedsLoop: 'Auto speed-up stopped: it needs Repeat A–B on.',
+    stoppedLoopOff: 'Auto speed-up stopped because Repeat A–B was turned off.',
   },
   settings: {
     title: 'Settings',

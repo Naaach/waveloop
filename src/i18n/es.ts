@@ -135,6 +135,8 @@ export const es = {
     slider: 'Velocidad',
     down: (n: number) => `Bajar ${n} %`,
     up: (n: number) => `Subir ${n} %`,
+    auto: 'Subir sola',
+    autoPlan: (step: number, every: number, target: number) => `+${step} % cada ${every} ${every === 1 ? 'vuelta' : 'vueltas'} hasta el ${target} %`,
   },
   tuning: {
     title: 'Afinación',
@@ -171,8 +173,8 @@ export const es = {
     stop: 'Parar',
     hint: 'Usa el bucle activo y empieza desde A. Puedes seguir moviendo A y B mientras entrenas.',
     goal: (p: number) => `Objetivo conseguido: ${p} %. El bucle sigue sonando a esa velocidad.`,
-    stoppedNeedsLoop: 'Entrenamiento parado: necesita Repetir A–B activado.',
-    stoppedLoopOff: 'Entrenamiento parado: se ha desactivado Repetir A–B.',
+    stoppedNeedsLoop: '«Subir sola» se ha parado: necesita Repetir A–B activado.',
+    stoppedLoopOff: '«Subir sola» se ha parado porque se ha quitado Repetir A–B.',
   },
   settings: {
     title: 'Ajustes',
