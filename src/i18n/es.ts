@@ -40,6 +40,8 @@ export const es = {
     saving: (name: string) => `Guardando ${name}…`,
     emptyTitle: 'Mete tu primera canción',
     emptyText: 'Elige un archivo de audio. Se guarda en este dispositivo y funciona sin conexión. También puedes arrastrarlo a esta ventana.',
+    demo: 'Probar con una canción de ejemplo',
+    demoName: 'Ejemplo – Groove en La menor.m4a',
     yourSongs: 'Tus canciones',
     notOpened: 'Sin abrir',
     loops: (n: number) => `${n} ${plural(n, 'bucle', 'bucles')}`,
@@ -72,6 +74,9 @@ export const es = {
     fitAllTitle: 'Ver toda la canción (Mayús+Z)',
     follow: 'Seguir',
     followTitle: 'La vista sigue al cabezal',
+    hintMouse: 'Arrastra sobre la onda para marcar el trozo que quieres repetir.',
+    hintTouch: 'Mantén pulsado y arrastra sobre la onda para marcar el trozo que quieres repetir.',
+    hintClose: 'Entendido',
     jumpedAfterB: 'Has saltado después de B: Repetir A–B se ha desactivado.',
   },
   transport: {

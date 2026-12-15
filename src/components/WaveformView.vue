@@ -6,7 +6,7 @@ import { rangeMinMax, OVERVIEW_BINS } from '../waveform/peaks'
 import { STEPS, stepIndexFor, minorDivisions, decimalsFor, ticksIn, smoothstep } from '../waveform/ruler'
 import { formatTime } from '../waveform/format'
 import { toast, ui } from '../stores/ui'
-import { reduceMotion } from '../stores/settings'
+import { reduceMotion, settings } from '../stores/settings'
 import { m } from '../i18n'
 import { ZoomIn, ZoomOut, Scan, Maximize2 } from 'lucide-vue-next'
 
@@ -344,6 +344,21 @@ function draw() {
     c.globalAlpha = 1
     tri(c, xa, colors.ink)
     tri(c, xb, colors.ink)
+    // Primer uso: A y B laten una vez (≈2 s)
+    const pt = pulseStart ? (performance.now() - pulseStart) / 1000 : 9
+    if (pt < 2.2 && !reduceMotion()) {
+      const k = (pt % 1.1) / 1.1
+      c.strokeStyle = colors.ink
+      c.globalAlpha = 1 - k
+      c.lineWidth = 2
+      for (const xx of [xa, xb]) {
+        c.beginPath()
+        c.arc(xx, H - HANDLE_ZONE / 2, 12 + k * 16, 0, Math.PI * 2)
+        c.stroke()
+      }
+      c.globalAlpha = 1
+      dirty = true
+    }
     drawHandle(c, xa, 'A', true)
     drawHandle(c, xb, 'B', false)
 
@@ -739,6 +754,7 @@ function onUp(e: PointerEvent) {
   lastInteraction = performance.now()
   dirty = true
   clearPress()
+  if ((mode === 'select' || mode === 'marker' || mode === 'band') && !settings.seenHint) settings.seenHint = true
   if (mode === 'select' && e.pointerId === primaryId) {
     // Trozo marcado: suena en bucle. Demasiado corto = era un clic.
     if (player.b - player.a >= 0.1) playSelection(player.a, player.b)
@@ -890,6 +906,16 @@ function bringMarker(m: 'a' | 'b') {
 const loopTooSmall = computed(() => player.b - player.a <= 0)
 /** ¿Se ve (casi) toda la canción? Decide si el botón ofrece «Ver A–B» o «Ver toda». */
 const showingAll = ref(true)
+// Primer uso: una sola pista y A/B laten una vez
+const coarse = matchMedia('(pointer: coarse)').matches
+const showHint = computed(() => !settings.seenHint && player.status === 'ready')
+let pulseStart = 0
+watch(
+  () => player.status,
+  (s) => {
+    if (s === 'ready' && !settings.seenHint) pulseStart = performance.now()
+  },
+)
 
 // ---------- Ciclo de vida ----------
 let ro: ResizeObserver | null = null
@@ -952,6 +978,10 @@ watch(
           <span v-if="offB === 'left'">‹</span> B <span v-if="offB === 'right'">›</span>
         </button>
         <div v-if="player.status === 'loading'" class="loading">{{ m.wave.loading }}</div>
+        <div v-else-if="showHint" class="hint" role="note">
+          <span>{{ coarse ? m.wave.hintTouch : m.wave.hintMouse }}</span>
+          <button class="hint-ok" @click="settings.seenHint = true">{{ m.wave.hintClose }}</button>
+        </div>
       </div>
     </div>
     <div class="toolbar">
@@ -1038,6 +1068,39 @@ watch(
     opacity: 0;
     transform: scale(0.92);
   }
+}
+.hint {
+  position: absolute;
+  left: 50%;
+  top: 34px;
+  transform: translateX(-50%);
+  width: min(92%, 440px);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 8px 8px 14px;
+  border-radius: 10px;
+  background: var(--window-ink);
+  color: var(--window);
+  font-size: 13.5px;
+  line-height: 1.35;
+  box-shadow: 0 8px 24px -8px rgba(0, 0, 0, 0.6);
+  animation: pop var(--t-base) var(--ease);
+  pointer-events: none;
+}
+.hint span {
+  flex: 1;
+}
+.hint-ok {
+  pointer-events: auto;
+  flex: none;
+  border: none;
+  border-radius: 7px;
+  padding: 6px 10px;
+  background: var(--window);
+  color: var(--window-ink);
+  font: inherit;
+  font-weight: 600;
 }
 .loading {
   position: absolute;

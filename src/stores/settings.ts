@@ -9,6 +9,8 @@ export interface Settings {
   prerender: boolean
   followByDefault: boolean
   snapByDefault: boolean
+  /** Ya se ha visto la pista de «arrastra sobre la onda». */
+  seenHint: boolean
 }
 
 const DEFAULTS: Settings = {
@@ -19,6 +21,7 @@ const DEFAULTS: Settings = {
   prerender: true,
   followByDefault: true,
   snapByDefault: true,
+  seenHint: false,
 }
 const KEY = 'waveloop.settings'
 

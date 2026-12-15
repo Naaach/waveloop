@@ -5,7 +5,7 @@ import { listSongs, addSong, deleteSong, putSong, countLoopsBySong, type SongMet
 import { formatDuration } from '../waveform/format'
 import { engine } from '../engine/AudioEngine'
 import { toast } from '../stores/ui'
-import { Plus, CassetteTape, Pencil, Trash2, Search, Settings } from 'lucide-vue-next'
+import { Plus, CassetteTape, Pencil, Trash2, Search, Settings, Play } from 'lucide-vue-next'
 import SiteFooter from '../components/SiteFooter.vue'
 import LangSwitch from '../components/LangSwitch.vue'
 import { m } from '../i18n'
@@ -51,6 +51,19 @@ async function importFiles(files: FileList | File[]) {
   await refresh()
   if (navigator.storage?.persist) navigator.storage.persist().catch(() => {})
   if (list.length === 1 && last) router.push(`/song/${last.id}`)
+}
+
+// Canción de ejemplo (compuesta para WaveLoop, sin derechos de terceros)
+const loadingDemo = ref(false)
+async function tryDemo() {
+  loadingDemo.value = true
+  engine.ensureContext()
+  try {
+    const blob = await (await fetch('/demo/ejemplo.m4a')).blob()
+    await importFiles([new File([blob], m.value.library.demoName, { type: 'audio/mp4' })])
+  } finally {
+    loadingDemo.value = false
+  }
 }
 
 function onPick(e: Event) {
@@ -150,6 +163,7 @@ const ago = (ts: number) => m.value.library.ago((Date.now() - ts) / 1000)
       <h1>{{ m.library.emptyTitle }}</h1>
       <p>{{ m.library.emptyText }}</p>
       <button class="key dark big" @click="fileInput?.click()"><Plus /> {{ m.library.add }}</button>
+      <button class="flat demo" :disabled="loadingDemo" @click="tryDemo"><Play /> {{ m.library.demo }}</button>
     </section>
 
     <template v-else>
@@ -313,6 +327,9 @@ const ago = (ts: number) => m.value.library.ago((Date.now() - ts) / 1000)
   margin: 0 0 14px;
   color: var(--ink-2);
   max-width: 40ch;
+}
+.demo {
+  margin-top: 4px;
 }
 .key.big {
   --h: 52px;

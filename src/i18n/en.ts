@@ -41,6 +41,8 @@ export const en: Messages = {
     saving: (name: string) => `Saving ${name}…`,
     emptyTitle: 'Load your first song',
     emptyText: 'Pick an audio file. It stays on this device and works offline. You can also drag it onto this window.',
+    demo: 'Try it with a sample song',
+    demoName: 'Sample – Groove in A minor.m4a',
     yourSongs: 'Your songs',
     notOpened: 'Not opened yet',
     loops: (n: number) => `${n} ${plural(n, 'loop', 'loops')}`,
@@ -73,6 +75,9 @@ export const en: Messages = {
     fitAllTitle: 'Show the whole song (Shift+Z)',
     follow: 'Follow',
     followTitle: 'The view follows the playhead',
+    hintMouse: 'Drag across the waveform to mark the part you want to repeat.',
+    hintTouch: 'Press and hold, then drag across the waveform to mark the part you want to repeat.',
+    hintClose: 'Got it',
     jumpedAfterB: 'You jumped past B, so Repeat A–B was turned off.',
   },
   transport: {
