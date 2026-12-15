@@ -1,8 +1,8 @@
 # WaveLoop — Especificación técnica y plan de construcción
 
-> Reproductor A/B para practicar música: bucles precisos al milisegundo, cambio de velocidad sin perder el tono y una forma de onda con zoom fluido. PWA instalable, offline, mismo código en todas las plataformas.
+> Reproductor A/B para practicar música: bucles precisos al milisegundo, bajada de velocidad progresiva sin perder el tono, cambio opcional de afinación de referencia (440 Hz → 432, 442…) y una forma de onda con zoom fluido. PWA instalable, offline, mismo código en todas las plataformas.
 
-Versión del documento: 1.1 · 2026-12-15
+Versión del documento: 1.2 · 2026-12-15
 
 ---
 
@@ -33,7 +33,8 @@ Versión del documento: 1.1 · 2026-12-15
 **Principios de producto**
 
 - **El bucle es sagrado.** El salto de B a A tiene que ser exacto (precisión de muestra) y sin clics.
-- **La velocidad no cambia el tono.** Nunca. Bajar al 50 % suena más lento, no más grave. (La app no transpone: el tono de la canción siempre es el original.)
+- **La velocidad no cambia el tono.** Nunca. Bajar al 50 % suena más lento, no más grave.
+- **La afinación es aparte y opcional.** Se puede llevar la canción de La 440 Hz a otra referencia (432, 442…) sin cambiar el tempo.
 - **Todo lo que se toca responde al instante.** Nada de esperas de 250 ms, nada de animaciones que bloqueen.
 - **Interfaz limpia y seccionada.** Cada panel hace una cosa. Lo avanzado se pliega. Líneas claras, un solo color de acento, números tabulares.
 - **Movimiento suave, no decorativo.** Zoom, desplazamiento, cambio de escala de la regla y seguimiento del cabezal se animan siempre; todo con `prefers-reduced-motion` respetado.
@@ -57,10 +58,11 @@ Versión del documento: 1.1 · 2026-12-15
 - Reproducción con bucle A/B exacto, activable/desactivable.
 - Varios bucles con nombre por canción.
 - **Exportar e importar los bucles de una canción** (archivo `.waveloop.json`).
-- Velocidad 50 %–150 % sin cambio de tono (rango interno 0.25–2.0).
+- Velocidad 25 %–150 % sin cambio de tono, pensada para **bajar progresivamente**: pasos directos 100 · 90 · 80 · 70 · 60 · 50 %, botones −5/−1/+1/+5 % y deslizador.
+- Afinación de referencia opcional: La de origen (440 Hz por defecto) → La de destino (p. ej. 432, 442, 444 Hz), con el tempo intacto.
 - **Una sola forma de onda** (la canción sea mono o estéreo) con zoom continuo, minimapa y regla de tiempo adaptativa.
 - Bucle definido con **dos selectores A/B** que se arrastran por la onda; su precisión crece con el zoom.
-- Estado por canción recordado (bucles, velocidad, última posición, zoom).
+- Estado por canción recordado (bucles, velocidad, afinación, última posición, zoom).
 - PWA instalable, offline completo, desplegada en Cloudflare Pages.
 - Atajos de teclado en escritorio.
 - Controles en pantalla de bloqueo / notificación (Media Session API). Es barato y suma mucho.
@@ -72,7 +74,7 @@ Versión del documento: 1.1 · 2026-12-15
 - Tiendas (Capacitor) → cuando haya usuarios que lo pidan.
 - Sincronización en la nube, cuentas, compartir bucles.
 - Detección de BPM/acordes.
-- Transposición (cambiar el tono de la canción): no es un objetivo.
+- Transposición por semitonos (subir/bajar la canción de tonalidad): fuera de la v1; solo afinación de referencia en Hz.
 
 ---
 
@@ -83,7 +85,7 @@ Versión del documento: 1.1 · 2026-12-15
 | UI | **Vue 3 + TypeScript + Vite** | Lo dominas; Composition API encaja con un motor reactivo externo. |
 | Estado | **Pinia** | Stores pequeños y tipados: `library`, `player`, `ui`. |
 | Estilos | **CSS propio con design tokens** (custom properties) + scoped styles. Sin framework CSS. | Control total de la suavidad y de los detalles; la app tiene pocas pantallas y un lenguaje visual muy concreto. |
-| Motor de tiempo/tono | **`signalsmith-stretch`** (WASM + AudioWorklet, paquete oficial) | Calidad polifónica muy superior a SoundTouch a velocidades bajas. Trae bucle (`loopStart/loopEnd`), seek (`input`), `rate` (con el tono intacto) e `inputTime` dentro del worklet. |
+| Motor de tiempo/tono | **`signalsmith-stretch`** (WASM + AudioWorklet, paquete oficial) | Calidad polifónica muy superior a SoundTouch a velocidades bajas. Trae bucle (`loopStart/loopEnd`), seek (`input`), `rate` (con el tono intacto), `semitones` (para la afinación de referencia) e `inputTime` dentro del worklet. |
 | Forma de onda | **Canvas 2D propio** con pirámide de picos | WaveSurfer añade peso y una capa de abstracción que luego hay que puentear; un render propio da zoom infinito y 60 fps sin pelear. |
 | Picos y decodificación pesada | **Web Worker** (`peaks.worker.ts`) | Calcular la pirámide de picos fuera del hilo principal. |
 | Persistencia | **IndexedDB** vía `idb` | Blobs de audio + metadatos + bucles. Simple y soportado en Safari. |
@@ -168,7 +170,7 @@ await stretch.addBuffers([left, right]);
 ```
 idle ──load()──▶ loading ──ok──▶ ready ◀──pause()── playing
                     │                 └──play()────▶ ▲
-                    └──error──▶ error               (seek, setLoop, setRate,
+                    └──error──▶ error               (seek, setLoop, setRate, setTuning
                                                      funcionan en ready y en playing)
 ```
 
@@ -194,6 +196,7 @@ interface AudioEngine {
   setLoop(a: number, b: number): void;       // segundos, a < b
   setLoopEnabled(enabled: boolean): void;
   setRate(rate: number): void;               // 0.25–2.0
+  setTuning(fromHz: number, toHz: number): void; // afinación de referencia; no toca el tempo
   setVolume(v: number): void;                // 0–1
 
   position(): number;                 // posición de salida compensada, para pintar
@@ -222,13 +225,22 @@ El nodo expone `inputTime` (posición en el buffer de entrada) actualizado por `
 - `position()` extrapola en cada frame: `pos = lastInput + (ctx.currentTime − lastCtx) · rate`, se envuelve dentro de [A, B) si el bucle está activo y se resta la latencia (`− latency · rate`) para que lo que se **ve** coincida con lo que se **oye**.
 - La extrapolación da un cabezal a 60 fps perfectamente liso aunque los datos reales lleguen cada 20 ms. Al recibir un dato nuevo, si la diferencia con el extrapolado supera 10 ms, se corrige con un pequeño *lerp* en 2–3 frames, nunca con un salto visible (salvo seek o salto de bucle, que sí son saltos).
 
-### 5.7 Velocidad (con el tono intacto)
+### 5.7 Velocidad progresiva y afinación
 
-- Velocidad: UI de 50 % a 150 % en pasos de 1 % (deslizador con marcas en 50/75/100/125; valor tocable para teclear). Internamente `rate = pct / 100`. Se permite 25 % para quien lo quiera desde Ajustes ("rango extendido").
-- **El tono no se toca nunca:** `semitones` se fija a 0 al crear el nodo y no se expone en la UI. Signalsmith estira el tiempo conservando la altura, así que a 50 % la canción suena igual de afinada, solo más lenta.
-- `tonalityHz` por defecto (8000) y `formantCompensation` desactivado: es lo que mejor conserva el timbre de instrumentos.
-- Cambiar la velocidad en marcha se programa con `output` adelantado; el nodo hace la transición limpia, sin cortes.
-- Botón "100 %" para volver a velocidad original de un toque.
+**Velocidad (el tono nunca cambia por bajar la velocidad)**
+
+- Pensada para practicar bajando poco a poco: **pasos directos 100 · 90 · 80 · 70 · 60 · 50 %** (un toque cada uno), botones **−5 / −1 / +1 / +5 %** con pulsación mantenida y un deslizador de 25 % a 150 % para el resto. El valor grande (p. ej. "80 %") es tocable para teclearlo.
+- Internamente `rate = pct / 100`. Signalsmith estira el tiempo conservando la altura: al 60 % la canción suena igual de afinada, solo más lenta.
+- Cambiar la velocidad en marcha se programa con `output` adelantado; el nodo hace la transición limpia, sin cortes ni saltos de posición.
+- Atajos: `[` / `]` −/+1 %, `Shift+[` / `Shift+]` −/+5 %, `0` vuelve al 100 %.
+
+**Afinación de referencia (opcional, no cambia el tempo)**
+
+- Dos valores: **La de origen** (cómo está afinada la grabación, 440 Hz por defecto) y **La de destino** (a qué quieres oírla). Presets de destino: 432 · 440 · 442 · 444 Hz; ajuste ±1 Hz y ±0.1 Hz; rango 400–480 Hz.
+- Conversión: `semitones = 12 · log2(destino / origen)`. Se muestra también en cents (p. ej. 440 → 432 = −31.8 cents).
+- Es independiente de la velocidad: se puede bajar al 70 % y a la vez escuchar en 442 Hz.
+- `tonalityHz` por defecto (8000) y `formantCompensation` desactivado: es lo que mejor conserva el timbre de instrumentos en desplazamientos tan pequeños.
+- Un botón "Original" devuelve destino = origen (0 cents).
 
 ### 5.8 Memoria
 
@@ -411,14 +423,20 @@ Tokens en `src/styles/tokens.css`:
 │  ⇩ Exportar bucles   ⇧ Importar bucles       │
 │                                              │
 │ VELOCIDAD  (el tono no cambia)               │
-│  ──────────●──────────  87 %  [50][75][100]  │
+│                 80 %                         │
+│  [100][90][80][70][60][50]                   │
+│  −5  −1  ─────────●────────  +1  +5           │
+│                                              │
+│ AFINACIÓN  (opcional, no cambia el tempo)    │
+│  La origen [440.0] Hz → destino [432.0] Hz   │
+│  [432][440][442][444]   −31.8 cents  Original│
 │                                              │
 │ CANCIÓN  (plegado)                           │
 │  Volumen · Seguimiento · Modo ligero · Info  │
 └──────────────────────────────────────────────┘
 ```
 
-- En **escritorio / apaisado** (≥ 900 px): B ocupa todo el ancho arriba (onda más alta), debajo dos columnas: izquierda C + "Bucle", derecha "Velocidad" + "Canción".
+- En **escritorio / apaisado** (≥ 900 px): B ocupa todo el ancho arriba (onda más alta), debajo dos columnas: izquierda C + "Bucle", derecha "Velocidad" + "Afinación" + "Canción".
 - El **tiempo actual** grande es el elemento visual dominante tras la onda; A y B pequeños debajo. Tocar el tiempo actual permite teclear una posición.
 - Botón play circular, 64 px, único elemento relleno con acento en toda la pantalla.
 - El botón de bucle 🔁 muestra estado con relleno suave; cuando el bucle salta, la región tintada hace un pulso muy sutil de opacidad (120 ms). Es el único "adorno", y es informativo.
@@ -434,7 +452,7 @@ Tokens en `src/styles/tokens.css`:
 
 ### 7.3 Atajos de teclado (escritorio)
 
-`Espacio` play/pausa · `I` / `O` A/B en el cabezal · `L` bucle on/off · `Enter` ir a A · `←/→` −/+5 s (`Shift` = 1 s, `Alt` = 10 ms nudge del último marcador tocado) · `+/−` zoom · `Z` zoom al bucle · `Shift+Z` todo · `[ ]` velocidad −/+1 % · `0` velocidad al 100 %. Se ignoran con el foco en campos de texto.
+`Espacio` play/pausa · `I` / `O` A/B en el cabezal · `L` bucle on/off · `Enter` ir a A · `←/→` −/+5 s (`Shift` = 1 s, `Alt` = 10 ms nudge del último marcador tocado) · `+/−` zoom · `Z` zoom al bucle · `Shift+Z` todo · `[ ]` velocidad −/+1 % (`Shift` = 5 %) · `0` velocidad al 100 %. Se ignoran con el foco en campos de texto.
 
 ### 7.4 Micro-estados que no se pueden olvidar
 
@@ -462,7 +480,7 @@ Base `waveloop`, versión 1, con `idb`:
 | `songs` | `id` (uuid) | `title, fileName, mimeType, size, duration, sampleRate, channels, addedAt, lastOpenedAt, overviewPeaks: Int8Array(4000)` (2 000 bins × min/max) |
 | `files` | `songId` | `blob: Blob` (el archivo original). Separado para que listar la biblioteca no cargue blobs. |
 | `loops` | `id` (uuid), índice `songId` | `songId, name, a, b, color, order, createdAt` |
-| `songState` | `songId` | `rate, volume, lastPosition, activeLoopId, loopEnabled, draftLoop: {a,b}, viewport: {start, pxPerSec}, followMode` |
+| `songState` | `songId` | `rate, tuningFromHz, tuningToHz, volume, lastPosition, activeLoopId, loopEnabled, draftLoop: {a,b}, viewport: {start, pxPerSec}, followMode` |
 | `settings` | `key` | valores globales (tema, calidad, etc.) |
 
 - Escrituras en `songState` con *debounce* de 500 ms (y al salir de la pantalla / `visibilitychange: hidden`).
@@ -482,7 +500,8 @@ Formato `Título.waveloop.json`:
   "loops": [
     { "name": "Solo", "a": 261.120, "b": 289.004, "color": 2, "order": 0 }
   ],
-  "rate": 0.85
+  "rate": 0.85,
+  "tuning": { "fromHz": 440, "toHz": 432 }
 }
 ```
 
@@ -628,7 +647,7 @@ Cada fase termina con algo que se puede probar. No se empieza la siguiente sin c
 ### Fase 3 — Pantalla de reproductor y persistencia (4 días)
 
 1. `db.ts` + repositorios + stores.
-2. `PlayerView` completa: cabecera, onda, transporte, paneles Bucle / Velocidad / Canción.
+2. `PlayerView` completa: cabecera, onda, transporte, paneles Bucle / Velocidad / Afinación / Canción.
 3. Bucles guardados (crear, cargar con animación, renombrar, color, reordenar, eliminar) y **exportar/importar** por canción.
 4. Estado por canción guardado y restaurado (incluido viewport).
 5. Atajos de teclado y Media Session.
@@ -702,7 +721,7 @@ Cada fase termina con algo que se puede probar. No se empieza la siguiente sin c
 2. **Bucle con selectores A/B** arrastrables; el ajuste fino viene del zoom (§6.8). Sin gestos ocultos para crear bucles.
 3. **Exportar e importar bucles por canción** entra en la v1 (§8.1).
 4. **Almacenamiento:** las canciones se guardan dentro del navegador (IndexedDB), no hace falta decidir nada más.
-5. **Sin transposición.** La app solo cambia la velocidad y conserva siempre el tono original.
+5. **Velocidad sin tocar el tono, siempre.** Se baja progresivamente (100 → 90 → 80…). La única forma de cambiar el tono es la **afinación de referencia** en Hz (440 → 432, 442…), opcional y sin cambiar el tempo. Sin transposición por semitonos en la v1.
 6. **Color de bucles:** paleta fija de 6 colores, sin selector libre.
 
 ---

@@ -1,0 +1,66 @@
+<script setup lang="ts">
+import { ui, dismissToast, toast } from './stores/ui'
+import { useRegisterSW } from 'virtual:pwa-register/vue'
+import { watch } from 'vue'
+
+const { needRefresh, updateServiceWorker } = useRegisterSW()
+watch(needRefresh, (v) => {
+  if (v) toast('Hay una versión nueva de WaveLoop.', { sticky: true, action: { label: 'Recargar', run: () => updateServiceWorker(true) } })
+})
+</script>
+
+<template>
+  <RouterView />
+  <div class="toasts" aria-live="polite">
+    <TransitionGroup name="toast">
+      <div v-for="t in ui.toasts" :key="t.id" class="toast">
+        <span>{{ t.text }}</span>
+        <button v-if="t.action" class="btn small primary" @click="t.action.run()">{{ t.action.label }}</button>
+        <button class="btn small ghost close" aria-label="Cerrar" @click="dismissToast(t.id)">✕</button>
+      </div>
+    </TransitionGroup>
+  </div>
+</template>
+
+<style scoped>
+.toasts {
+  position: fixed;
+  left: 50%;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 100;
+  width: min(440px, calc(100vw - 24px));
+}
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 8px 8px 14px;
+  border-radius: 12px;
+  background: var(--text);
+  color: var(--bg);
+  box-shadow: var(--shadow);
+  font-size: 14px;
+}
+.toast span {
+  flex: 1;
+}
+.close {
+  color: inherit;
+}
+.close:hover {
+  background: rgba(127, 127, 127, 0.2);
+}
+.toast-enter-active,
+.toast-leave-active {
+  transition: all var(--t-base) var(--ease);
+}
+.toast-enter-from,
+.toast-leave-to {
+  opacity: 0;
+  transform: translateY(10px);
+}
+</style>
