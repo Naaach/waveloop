@@ -5,11 +5,13 @@ import { player, audioData, viewport, setMarkers, setA, setB, commitMarkers, see
 import { rangeMinMax, OVERVIEW_BINS } from '../waveform/peaks'
 import { STEPS, stepIndexFor, minorDivisions, decimalsFor, ticksIn, smoothstep } from '../waveform/ruler'
 import { formatTime } from '../waveform/format'
+import { toast } from '../stores/ui'
 import { ZoomIn, ZoomOut, Scan, Maximize2, Crosshair } from 'lucide-vue-next'
 
 const RULER_H = 24
 const HANDLE_ZONE = 30 // franja inferior con las asas de A y B
 const FOLLOW_FRAC = 0.35
+const FOLLOW_TAU = 140 // ms
 const IDLE_BEFORE_FOLLOW = 2500
 
 const box = ref<HTMLDivElement>()
@@ -114,15 +116,19 @@ function buildWavePath(): Path2D | null {
     return path
   }
 
-  if (tops.length < W + 1) {
-    tops = new Float32Array(W + 1)
-    bots = new Float32Array(W + 1)
+  // Columnas ancladas al tiempo absoluto: al desplazar, cada columna sigue
+  // representando las mismas muestras y solo se traslada (sin titileo).
+  const base = Math.floor(v.start * v.pps)
+  const frac = v.start * v.pps - base
+  if (tops.length < W + 3) {
+    tops = new Float32Array(W + 3)
+    bots = new Float32Array(W + 3)
   }
   let n = 0
-  for (let x = 0; x <= W; x++) {
-    const s0 = (v.start + x / v.pps) * sr
+  for (let x = 0; x <= W + 1; x++) {
+    const s0 = ((base + x) / v.pps) * sr
     if (s0 >= peaks.length) break
-    const s1 = Math.min(peaks.length, s0 + spp)
+    const s1 = Math.min(peaks.length, ((base + x + 1) / v.pps) * sr)
     rangeMinMax(peaks, mono, s0, s1, mm)
     let top = mid - mm[1] * half
     let bot = mid - mm[0] * half
@@ -136,9 +142,9 @@ function buildWavePath(): Path2D | null {
     n = x + 1
   }
   if (!n) return path
-  path.moveTo(0, tops[0])
-  for (let x = 1; x < n; x++) path.lineTo(x, tops[x])
-  for (let x = n - 1; x >= 0; x--) path.lineTo(x, bots[x])
+  path.moveTo(-frac, tops[0])
+  for (let x = 1; x < n; x++) path.lineTo(x - frac + 0.5, tops[x])
+  for (let x = n - 1; x >= 0; x--) path.lineTo(x - frac + 0.5, bots[x])
   path.closePath()
   return path
 }
@@ -173,14 +179,14 @@ function drawRuler(c: CanvasRenderingContext2D) {
   if (minorA > 0) {
     c.globalAlpha = minorA * 0.7
     c.fillStyle = colors.ink3
-    for (const t of ticksIn(t0, t1, minor)) c.fillRect(Math.round(tx(t)), RULER_H - 5, 1, 4)
+    for (const t of ticksIn(t0, t1, minor)) c.fillRect(tx(t), RULER_H - 5, 1, 4)
   }
   // Nivel más fino, apareciendo con suavidad
   const isMajor = (t: number) => Math.abs(t / major - Math.round(t / major)) < 1e-6
   if (finer && finerA > 0) {
     for (const t of ticksIn(t0, t1, finer)) {
       if (isMajor(t)) continue
-      const x = Math.round(tx(t))
+      const x = tx(t)
       c.globalAlpha = 0.4 + finerA * 0.6
       c.fillStyle = colors.ink3
       c.fillRect(x, RULER_H - 5 - 4 * finerA, 1, 4 + 4 * finerA)
@@ -192,7 +198,7 @@ function drawRuler(c: CanvasRenderingContext2D) {
   // Marcas mayores con etiqueta y rejilla tenue
   c.globalAlpha = 1
   for (const t of ticksIn(t0, t1, major)) {
-    const x = Math.round(tx(t))
+    const x = tx(t)
     c.fillStyle = colors.ink3
     c.fillRect(x, RULER_H - 9, 1, 8)
     c.fillStyle = colors.ink2
@@ -309,16 +315,29 @@ function draw() {
     c.globalAlpha = player.loopEnabled ? 0.5 : 0.22
     c.fillRect(xa, yBand - 1, xb - xa, 2)
     c.globalAlpha = 1
+    // Asa central de la franja (mueve el bucle entero)
+    const g = bandGripX()
+    if (g !== null) {
+      c.fillStyle = colors.win2
+      c.strokeStyle = colors.ink2
+      c.lineWidth = 1
+      c.beginPath()
+      c.roundRect(g - 16, yBand - 8, 32, 16, 8)
+      c.fill()
+      c.stroke()
+      c.fillStyle = colors.ink2
+      for (const d of [-4, 0, 4]) c.fillRect(g + d - 0.5, yBand - 4, 1, 8)
+    }
     // Líneas A/B
     c.fillStyle = colors.ink
     c.globalAlpha = 0.85
-    c.fillRect(Math.round(xa) - 0.5, RULER_H, 1, H - RULER_H - HANDLE_ZONE + 4)
+    c.fillRect(xa - 0.5, RULER_H, 1, H - RULER_H - HANDLE_ZONE + 4)
     c.setLineDash([3, 3])
     c.strokeStyle = colors.ink
     c.lineWidth = 1
     c.beginPath()
-    c.moveTo(Math.round(xb) + 0.5, RULER_H)
-    c.lineTo(Math.round(xb) + 0.5, H - HANDLE_ZONE + 4)
+    c.moveTo(xb, RULER_H)
+    c.lineTo(xb, H - HANDLE_ZONE + 4)
     c.stroke()
     c.setLineDash([])
     c.globalAlpha = 1
@@ -329,7 +348,7 @@ function draw() {
 
     // Cabezal (rojo, el único color)
     c.fillStyle = colors.led
-    c.fillRect(Math.round(xp) - 0.75, RULER_H, 1.5, H - RULER_H - HANDLE_ZONE)
+    c.fillRect(xp - 0.75, RULER_H, 1.5, H - RULER_H - HANDLE_ZONE)
     c.beginPath()
     c.moveTo(xp - 5, RULER_H - 7)
     c.lineTo(xp + 5, RULER_H - 7)
@@ -437,7 +456,7 @@ function drawOverview() {
   c.stroke()
   // Cabezal
   c.fillStyle = colors.led
-  c.fillRect(Math.round(player.position * k) - 0.75, 0, 1.5, OH)
+  c.fillRect(player.position * k - 0.75, 0, 1.5, OH)
 }
 
 // ---------- Bucle de animación ----------
@@ -446,7 +465,7 @@ function frame(ts: number) {
   const dt = lastTs ? Math.min(ts - lastTs, 64) : 16
   lastTs = ts
   if (player.status === 'ready') {
-    const p = engine.position()
+    const p = engine.position(ts)
     if (p !== player.position) {
       player.position = p
       dirty = true
@@ -466,18 +485,23 @@ function frame(ts: number) {
   }
   // Seguimiento suave del cursor
   const idle = performance.now() - lastInteraction > IDLE_BEFORE_FOLLOW
-  let tau = viewport.tau
   if (player.playing && player.follow && idle && mode === 'none' && player.status === 'ready') {
     const loopFits = player.loopEnabled && player.a >= viewport.target.start && player.b <= viewport.target.start + W / viewport.target.pps
-    if (!loopFits) {
-      const pos = player.position
-      const x = viewport.timeToPx(pos, viewport.target)
-      const jumped = x < 0 || x > W
-      viewport.follow(pos, FOLLOW_FRAC)
-      tau = jumped ? 180 : 120
+    const zooming = viewport.target.pps !== viewport.current.pps
+    if (!loopFits && !zooming) {
+      // La vista va pegada al cabezal (movimiento continuo, sin retraso). Si estaba
+      // desplazada (al empezar a seguir o tras un salto del bucle), la diferencia se
+      // reduce de forma exponencial mientras sigue moviéndose con la canción.
+      const pps = viewport.current.pps
+      const desired = player.position - (W * FOLLOW_FRAC) / pps
+      let off = viewport.current.start - desired
+      off *= reducedMotion.matches ? 0 : Math.exp(-dt / FOLLOW_TAU)
+      if (Math.abs(off) * pps < 0.25) off = 0
+      viewport.lockStart(desired + off)
+      dirty = true
     }
   }
-  if (viewport.tick(dt, reducedMotion.matches ? 0 : tau)) dirty = true
+  if (viewport.tick(dt, reducedMotion.matches ? 0 : viewport.tau)) dirty = true
   if (dirty) {
     dirty = false
     draw()
@@ -503,18 +527,31 @@ function local(e: PointerEvent | WheelEvent | MouseEvent) {
   return { x: e.clientX - r.left, y: e.clientY - r.top }
 }
 
+const BAND_GRIP_MIN = 70 // px: por debajo, la franja no tiene agarre (A y B están muy juntos)
+
+function bandGripX() {
+  const xa = tx(player.a), xb = tx(player.b)
+  return xb - xa >= BAND_GRIP_MIN ? (Math.max(xa, 0) + Math.min(xb, W)) / 2 : null
+}
+
+/**
+ * Qué hay bajo el dedo/ratón. En táctil las zonas son más generosas y la
+ * franja del bucle solo se agarra por su asa central, para no mover el bucle
+ * entero por accidente al tocar entre A y B.
+ */
 function hitTest(x: number, y: number, touch: boolean): 'a' | 'b' | 'band' | 'ruler' | 'wave' {
   if (!audioData.peaks) return 'wave'
   const xa = tx(player.a), xb = tx(player.b)
-  const inHandles = y >= H - HANDLE_ZONE - (touch ? 12 : 0)
-  const r = touch ? 22 : 13
+  const inHandles = y >= H - HANDLE_ZONE - (touch ? 22 : 0)
+  const r = touch ? 26 : 13
   const da = Math.abs(x - xa), db = Math.abs(x - xb)
   if (inHandles) {
     if (da <= r || db <= r) return da <= db ? 'a' : 'b'
-    if (x > xa && x < xb) return 'band'
+    const g = bandGripX()
+    if (g !== null && Math.abs(x - g) <= (touch ? 24 : 14)) return 'band'
   }
   // Las líneas también se pueden agarrar
-  const lr = touch ? 10 : 5
+  const lr = touch ? 16 : 5
   if (y > RULER_H && (da <= lr || db <= lr)) return da <= db ? 'a' : 'b'
   if (y < RULER_H) return 'ruler'
   return 'wave'
@@ -600,7 +637,8 @@ function onMove(e: PointerEvent) {
   }
   pointers.set(e.pointerId, { x, y, type: e.pointerType })
   lastInteraction = performance.now()
-  if (mode === 'pending' && Math.abs(x - startX) > 5) mode = 'pan'
+  const slop = e.pointerType === 'mouse' ? 5 : 10
+  if (mode === 'pending' && Math.abs(x - startX) > slop) mode = 'pan'
   if (mode === 'pan' && e.pointerId === primaryId) {
     viewport.panPx(-(x - lastX))
     lastX = x
@@ -627,14 +665,16 @@ function onUp(e: PointerEvent) {
   lastInteraction = performance.now()
   dirty = true
   if (mode === 'pending' && e.pointerId === primaryId) {
-    const quick = performance.now() - downTime < 350 && Math.abs(x - startX) < 6 && Math.abs(y - startY) < 10
+    const quick = performance.now() - downTime < 350 && Math.abs(x - startX) < 10 && Math.abs(y - startY) < 12
     if (quick && audioData.peaks) {
       const now = performance.now()
       if (now - lastTap.t < 320 && Math.abs(x - lastTap.x) < 24) {
         viewport.zoomAt(2, x)
         lastTap = { t: 0, x: 0 }
       } else {
-        seek(viewport.pxToTime(x))
+        const t = viewport.pxToTime(x)
+        if (player.loopEnabled && t >= player.b) toast('Has saltado después de B: Repetir A–B se ha desactivado.')
+        seek(t)
         lastTap = { t: now, x }
       }
     }
@@ -666,6 +706,18 @@ function onUp(e: PointerEvent) {
     dragX = null
     scheduleSave()
   }
+}
+
+/** El navegador se ha quedado el gesto (p. ej. desplazar la página): no es un toque. */
+function onCancel(e: PointerEvent) {
+  if (!pointers.has(e.pointerId)) return
+  pointers.delete(e.pointerId)
+  if (mode === 'marker' || mode === 'band' || mode === 'markerPinch') commitMarkers(mode === 'band' ? 'both' : which)
+  if (pointers.size === 0) {
+    mode = 'none'
+    dragX = null
+  } else if (mode === 'pinch' || mode === 'markerPinch') mode = 'none'
+  dirty = true
 }
 
 function onLeave() {
@@ -794,7 +846,7 @@ watch(
           @pointerdown="onDown"
           @pointermove="onMove"
           @pointerup="onUp"
-          @pointercancel="onUp"
+          @pointercancel="onCancel"
           @pointerleave="onLeave"
         />
         <button v-if="offA" class="edge solid" :class="offA" @click="bringMarker('a')">
@@ -846,7 +898,7 @@ watch(
   display: block;
   width: 100%;
   height: 100%;
-  touch-action: none;
+  touch-action: pan-y;
   cursor: pointer;
 }
 .main {
@@ -859,7 +911,8 @@ watch(
   display: block;
   width: 100%;
   height: 100%;
-  touch-action: none;
+  /* Deslizar en vertical desplaza la página; en horizontal mueve la onda. */
+  touch-action: pan-y;
   user-select: none;
   -webkit-user-select: none;
 }

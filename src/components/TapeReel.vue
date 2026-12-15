@@ -55,7 +55,6 @@ onBeforeUnmount(() => cancelAnimationFrame(raf))
   fill: var(--tape);
   stroke: var(--tape-sheen);
   stroke-width: 0.8;
-  transition: r 400ms var(--ease);
 }
 .hub {
   fill: #f3f3f0;

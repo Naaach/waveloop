@@ -30,6 +30,7 @@ interface Segment {
 }
 
 type Listener = () => void
+type WrapListener = (wrapTime: number) => void
 
 const MIN_LOOP = 0.05
 
@@ -42,6 +43,15 @@ export class AudioEngine {
   private lead = 0.05
   private endTimer: number | null = null
   private listeners = new Set<Listener>()
+  private beforeWrapListeners = new Set<WrapListener>()
+  private wrapListeners = new Set<Listener>()
+  /** Próximo salto B→A ya anunciado (tiempo del contexto) y si ya se contó. */
+  private announcedWrap: number | null = null
+  /** Cambio de velocidad programado para el próximo salto (aún no efectivo). */
+  private pendingRate: { rate: number; at: number } | null = null
+  // Reloj suavizado
+  private clockT = 0
+  private clockPerf = 0
 
   state: EngineState = 'idle'
   duration = 0
@@ -58,6 +68,16 @@ export class AudioEngine {
   }
   private emit() {
     this.listeners.forEach((fn) => fn())
+  }
+  /** Se llama ~0,15 s antes de cada salto B→A con el instante exacto del salto. */
+  onBeforeWrap(fn: WrapListener) {
+    this.beforeWrapListeners.add(fn)
+    return () => this.beforeWrapListeners.delete(fn)
+  }
+  /** Se llama justo después de cada salto B→A (una repetición completada). */
+  onWrap(fn: Listener) {
+    this.wrapListeners.add(fn)
+    return () => this.wrapListeners.delete(fn)
   }
 
   /** Crear el AudioContext. Llamar dentro de un gesto del usuario si es posible. */
@@ -167,12 +187,43 @@ export class AudioEngine {
     return p
   }
 
-  /** Posición que se está oyendo ahora mismo (segundos de la canción). */
-  position(): number {
+  /**
+   * Tiempo del contexto que está sonando ahora mismo, suavizado.
+   * `currentTime` avanza a saltos (bloques de 128 muestras o más), lo que haría
+   * temblar la onda al seguir al cabezal. Se extrapola con performance.now() y se
+   * corrige poco a poco hacia el valor real, sin ir nunca hacia atrás.
+   */
+  private hearNow(perfNow?: number): number {
+    const ctx = this.ctx!
+    const perf = perfNow ?? performance.now()
+    let raw: number
+    const ts = ctx.getOutputTimestamp?.()
+    if (ts && ts.contextTime && ts.performanceTime) raw = ts.contextTime + (perf - ts.performanceTime) / 1000
+    else raw = ctx.currentTime - (ctx.outputLatency || ctx.baseLatency || 0)
+    if (!this.clockPerf || perf - this.clockPerf > 250 || perf < this.clockPerf) {
+      if (perf < this.clockPerf) return this.clockT + (perf - this.clockPerf) / 1000
+      this.clockT = raw
+      this.clockPerf = perf
+      return raw
+    }
+    const predicted = this.clockT + (perf - this.clockPerf) / 1000
+    const err = raw - predicted
+    let est = Math.abs(err) > 0.04 ? raw : predicted + err * 0.06
+    if (est < this.clockT) est = this.clockT
+    this.clockT = est
+    this.clockPerf = perf
+    return est
+  }
+
+  /**
+   * Posición que se está oyendo (segundos de la canción). Para pintar, pasar el
+   * `timestamp` de requestAnimationFrame: así el movimiento sigue el ritmo exacto
+   * de la pantalla.
+   */
+  position(perfNow?: number): number {
     if (!this.ctx || this.state === 'idle' || this.state === 'loading') return 0
     if (this.state !== 'playing') return Math.min(Math.max(this.segs[this.segs.length - 1].input, 0), this.duration)
-    const hw = this.ctx.outputLatency || this.ctx.baseLatency || 0
-    const p = this.inputAt(this.ctx.currentTime - hw)
+    const p = this.inputAt(this.hearNow(perfNow))
     return Math.min(Math.max(p, 0), this.duration)
   }
 
@@ -181,9 +232,14 @@ export class AudioEngine {
   }
 
   /** Aplica un cambio en el worklet y en el modelo local a la vez. */
-  private apply(changes: Partial<Segment>) {
+  private apply(changes: Partial<Segment>, at?: number) {
     if (!this.ctx || !this.node) return
-    const T = this.ctx.currentTime + this.lead
+    const T = at ?? this.ctx.currentTime + this.lead
+    if (at === undefined) {
+      this.announcedWrap = null
+      // Un cambio manual anula lo programado para el salto
+      if (this.pendingRate && this.pendingRate.at >= T) this.pendingRate = null
+    }
     const prev = this.segAt(T)
     const next: Segment = { ...prev, input: this.inputAt(T), ...changes, output: T }
     const kept = this.segs.filter((s) => s.output < T)
@@ -272,6 +328,13 @@ export class AudioEngine {
     this.emit()
   }
 
+  /** Cambia la velocidad exactamente en el instante `at` (un salto B→A), volviendo a A. */
+  setRateAt(rate: number, at: number) {
+    const r = Math.min(Math.max(rate, 0.25), 2)
+    this.pendingRate = { rate: r, at }
+    this.apply({ rate: r, input: this.loopA }, at)
+  }
+
   /** Afinación de referencia: de La=fromHz a La=toHz, sin cambiar el tempo. */
   setTuning(fromHz: number, toHz: number) {
     this.semitones = 12 * Math.log2(toHz / fromHz)
@@ -283,17 +346,46 @@ export class AudioEngine {
     if (this.gain && this.ctx) this.gain.gain.setTargetAtTime(v, this.ctx.currentTime, 0.02)
   }
 
-  // Al llegar al final sin bucle, pausar (también con la pestaña en segundo plano).
+  // Vigilancia mientras suena: final de la canción y saltos del bucle.
   private startEndWatch() {
     this.stopEndWatch()
-    this.endTimer = window.setInterval(() => {
-      if (this.playing && !this.loopEnabled && this.position() >= this.duration - 0.005) {
+    this.endTimer = window.setInterval(() => this.watch(), 25)
+  }
+
+  private watch() {
+    if (!this.playing || !this.ctx) return
+    if (!this.loopEnabled) {
+      this.announcedWrap = null
+      if (this.position() >= this.duration - 0.005) {
         this.pauseInternal()
         this.apply({ input: this.duration })
         this.emit()
       }
-    }, 100)
+      return
+    }
+    const now = this.ctx.currentTime
+    // ¿Ha pasado ya el salto anunciado? → una repetición completada
+    if (this.announcedWrap !== null && now >= this.announcedWrap) {
+      this.announcedWrap = null
+      if (this.pendingRate && now >= this.pendingRate.at) {
+        this.rate = this.pendingRate.rate
+        this.pendingRate = null
+        this.emit()
+      }
+      this.wrapListeners.forEach((fn) => fn())
+    }
+    if (this.announcedWrap !== null) return
+    const seg = this.segAt(now)
+    if (!seg.active || seg.loopEnd - seg.loopStart <= 0) return
+    const p = this.inputAt(now)
+    const wrapAt = now + (seg.loopEnd - p) / seg.rate
+    // Anunciar con margen para poder programar cambios justo en el salto
+    if (wrapAt - now < this.lead + 0.12 && wrapAt - now > 0.01) {
+      this.announcedWrap = wrapAt
+      this.beforeWrapListeners.forEach((fn) => fn(wrapAt))
+    }
   }
+
   private stopEndWatch() {
     if (this.endTimer !== null) clearInterval(this.endTimer)
     this.endTimer = null

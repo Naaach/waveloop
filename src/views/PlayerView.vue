@@ -10,6 +10,7 @@ import TransportBar from '../components/TransportBar.vue'
 import LoopPanel from '../components/LoopPanel.vue'
 import SpeedPanel from '../components/SpeedPanel.vue'
 import TuningPanel from '../components/TuningPanel.vue'
+import TrainingPanel from '../components/TrainingPanel.vue'
 
 const props = defineProps<{ id: string }>()
 const router = useRouter()
@@ -50,6 +51,7 @@ usePlayerShortcuts()
       <div class="panels">
         <SpeedPanel class="p-speed" />
         <LoopPanel class="p-loop" />
+        <TrainingPanel class="p-train" />
         <TuningPanel class="p-tune" />
       </div>
     </template>
@@ -129,7 +131,7 @@ usePlayerShortcuts()
 .panels {
   display: grid;
   gap: 14px;
-  grid-template-areas: 'speed' 'loop' 'tune';
+  grid-template-areas: 'speed' 'loop' 'train' 'tune';
 }
 .p-speed {
   grid-area: speed;
@@ -139,6 +141,9 @@ usePlayerShortcuts()
 }
 .p-tune {
   grid-area: tune;
+}
+.p-train {
+  grid-area: train;
 }
 @media (min-width: 920px) {
   .player {
@@ -150,8 +155,8 @@ usePlayerShortcuts()
   }
   .panels {
     grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
-    grid-template-areas: 'loop speed' 'loop tune';
-    grid-template-rows: auto 1fr;
+    grid-template-areas: 'loop speed' 'loop train' 'loop tune';
+    grid-template-rows: auto auto 1fr;
     align-items: start;
   }
 }

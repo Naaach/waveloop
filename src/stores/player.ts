@@ -48,6 +48,10 @@ engine.onChange(() => {
   player.playing = engine.playing
   player.suspended = engine.contextSuspended && engine.playing
   player.loopEnabled = engine.loopEnabled
+  if (!engine.loopEnabled && training.active) {
+    stopTraining()
+    toast('Entrenamiento parado: se ha desactivado Repetir A–B.')
+  }
 })
 
 function buildPeaksInWorker(mono: Float32Array, sampleRate: number): Promise<{ mono: Float32Array; peaks: PeaksData }> {
@@ -124,7 +128,13 @@ function applyState(st: SongState | undefined, duration: number) {
   player.volume = st?.volume ?? 1
   player.follow = st?.follow ?? true
   player.snapZero = st?.snapZero ?? true
-  player.activeLoopId = st?.activeLoopId ?? null
+  training.active = false
+  training.finished = false
+  training.reps = 0
+  training.total = 0
+  Object.assign(training, { startPct: 60, stepPct: 5, every: 2, targetPct: 100 }, st?.training ?? {})
+  // Si hay bucles guardados, siempre hay uno activo.
+  player.activeLoopId = player.loops.find((l) => l.id === st?.activeLoopId)?.id ?? player.loops[0]?.id ?? null
   engine.setRate(player.rate)
   engine.setTuning(player.tuningFrom, player.tuningTo)
   engine.setVolume(player.volume)
@@ -145,6 +155,7 @@ function applyState(st: SongState | undefined, duration: number) {
 }
 
 export function closeSong() {
+  stopTraining()
   void flushState()
   engine.pause()
   openToken++
@@ -225,6 +236,10 @@ export function setMarkerTime(which: 'a' | 'b', t: number) {
 }
 
 export function setLoopEnabled(on: boolean) {
+  if (!on && training.active) {
+    stopTraining()
+    toast('Entrenamiento parado: necesita Repetir A–B activado.')
+  }
   engine.setLoop(player.a, player.b, on)
   scheduleSave()
 }
@@ -232,39 +247,50 @@ export function toggleLoop() {
   setLoopEnabled(!player.loopEnabled)
 }
 
-export async function saveCurrentLoop(name?: string) {
+/**
+ * Crea un bucle con nombre y lo deja activo.
+ * El primero se crea con los selectores tal como estén; los siguientes, en el
+ * cabezal (de ahí 5 s), para que cada bucle sea una sección distinta.
+ */
+export async function newLoop(name?: string) {
   if (!player.song) return
   const n = player.loops.length
+  const d = player.duration
+  let a = player.a, b = player.b
+  if (n > 0) {
+    a = Math.min(engine.position(), Math.max(0, d - 5))
+    b = Math.min(d, a + 5)
+  }
   const loop: Loop = {
     id: store.uid(),
     songId: player.song.id,
     name: name?.trim() || `Bucle ${n + 1}`,
-    a: player.a,
-    b: player.b,
-    color: n % LOOP_COLORS.length,
+    a,
+    b,
+    color: 0,
     order: n,
     createdAt: Date.now(),
   }
   await store.putLoop(loop)
   player.loops.push(loop)
-  player.activeLoopId = loop.id
-  scheduleSave()
+  activate(loop)
 }
 
-export function selectLoop(id: string) {
-  if (player.activeLoopId === id) {
-    player.activeLoopId = null // deseleccionar: los selectores quedan como borrador
-    scheduleSave()
-    return
-  }
-  const loop = player.loops.find((l) => l.id === id)
-  if (!loop) return
-  player.activeLoopId = id
+function activate(loop: Loop) {
+  player.activeLoopId = loop.id
   setMarkers(loop.a, loop.b)
   engine.setLoop(loop.a, loop.b, true)
   if (!engine.playing) engine.seek(loop.a)
+  player.position = engine.position()
   viewport.zoomTo(loop.a, loop.b)
   scheduleSave()
+}
+
+/** Cambia al bucle elegido (solo hay uno activo a la vez). */
+export function selectLoop(id: string) {
+  const loop = player.loops.find((l) => l.id === id)
+  if (!loop || player.activeLoopId === id) return
+  activate(loop)
 }
 
 export async function renameLoop(id: string, name: string) {
@@ -283,8 +309,13 @@ export async function recolorLoop(id: string) {
 
 export async function removeLoop(id: string) {
   await store.deleteLoop(id)
+  const i = player.loops.findIndex((l) => l.id === id)
   player.loops = player.loops.filter((l) => l.id !== id)
-  if (player.activeLoopId === id) player.activeLoopId = null
+  if (player.activeLoopId === id) {
+    const next = player.loops[Math.min(i, player.loops.length - 1)]
+    if (next) activate(next)
+    else player.activeLoopId = null
+  }
   scheduleSave()
 }
 
@@ -357,8 +388,84 @@ export function setRatePct(pct: number) {
   const p = Math.round(Math.min(Math.max(pct, 25), 150))
   player.rate = p / 100
   engine.setRate(player.rate)
+  // Un cambio manual durante el entrenamiento reinicia la cuenta a esa velocidad
+  training.reps = 0
+  training.pendingPct = null
   scheduleSave()
 }
+
+// ---------- Entrenar: subir la velocidad cada N repeticiones ----------
+
+export const training = reactive({
+  active: false,
+  startPct: 60,
+  stepPct: 5,
+  every: 2,
+  targetPct: 100,
+  /** Repeticiones completadas a la velocidad actual. */
+  reps: 0,
+  /** Repeticiones completadas desde que empezó. */
+  total: 0,
+  pendingPct: null as number | null,
+  finished: false,
+})
+
+export function setTrainingOption(key: 'startPct' | 'stepPct' | 'every' | 'targetPct', value: number) {
+  if (!Number.isFinite(value)) return
+  const limits = { startPct: [25, 150], stepPct: [1, 50], every: [1, 50], targetPct: [25, 150] } as const
+  const [lo, hi] = limits[key]
+  training[key] = Math.round(Math.min(Math.max(value, lo), hi))
+  scheduleSave()
+}
+
+export function startTraining() {
+  if (player.status !== 'ready' || player.b - player.a < MIN_LOOP) return
+  const start = Math.min(training.startPct, training.targetPct)
+  setRatePct(start)
+  training.reps = 0
+  training.total = 0
+  training.pendingPct = null
+  training.finished = false
+  training.active = true
+  engine.setLoop(player.a, player.b, true)
+  engine.play(player.a)
+}
+
+export function stopTraining() {
+  training.active = false
+  training.pendingPct = null
+}
+
+// Justo antes del salto B→A: si toca subir, se programa el cambio en el salto exacto.
+engine.onBeforeWrap((at) => {
+  if (!training.active) return
+  const pct = Math.round(engine.rate * 100)
+  if (training.reps + 1 >= training.every && pct < training.targetPct) {
+    const next = Math.min(pct + training.stepPct, training.targetPct)
+    training.pendingPct = next
+    engine.setRateAt(next / 100, at)
+  }
+})
+
+// Después del salto: una repetición más; si se aplicó la subida, se reinicia la cuenta.
+engine.onWrap(() => {
+  if (!training.active) return
+  training.total++
+  const pct = Math.round(engine.rate * 100)
+  if (training.pendingPct !== null && pct === training.pendingPct) {
+    player.rate = engine.rate
+    training.reps = 0
+    training.pendingPct = null
+    if (pct >= training.targetPct) {
+      training.active = false
+      training.finished = true
+      toast(`Objetivo conseguido: ${pct} %. El bucle sigue sonando a esa velocidad.`)
+    }
+  } else {
+    training.pendingPct = null
+    training.reps++
+  }
+})
 
 export function setTuning(fromHz: number, toHz: number) {
   const clamp = (v: number) => Math.round(Math.min(Math.max(v, 400), 480) * 10) / 10
@@ -403,6 +510,7 @@ export async function flushState() {
     viewport: { start: viewport.target.start, pps: viewport.target.pps },
     follow: player.follow,
     snapZero: player.snapZero,
+    training: { startPct: training.startPct, stepPct: training.stepPct, every: training.every, targetPct: training.targetPct },
   }
   await store.putSongState(state)
 }

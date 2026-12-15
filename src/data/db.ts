@@ -36,6 +36,7 @@ export interface SongState {
   viewport: { start: number; pps: number } | null
   follow: boolean
   snapZero: boolean
+  training?: { startPct: number; stepPct: number; every: number; targetPct: number }
 }
 
 interface WaveLoopDB extends DBSchema {

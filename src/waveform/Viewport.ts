@@ -101,6 +101,13 @@ export class Viewport {
     this.anchorPx = this.width * frac
   }
 
+  /** Fija el inicio de la vista directamente (seguimiento enclavado al cabezal). */
+  lockStart(start: number) {
+    const v = this.clamp({ ...this.current, start })
+    this.current = v
+    this.target = { ...v }
+  }
+
   /** Animar sin cambiar el zoom para que `t` quede centrado. */
   centerOn(t: number) {
     this.target = this.clamp({ ...this.target, start: t - this.width / 2 / this.target.pps })

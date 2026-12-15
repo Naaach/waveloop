@@ -2,7 +2,7 @@
 
 > Reproductor A/B para practicar música: bucles precisos al milisegundo, bajada de velocidad progresiva sin perder el tono, cambio opcional de afinación de referencia (440 Hz → 432, 442…) y una forma de onda con zoom fluido. PWA instalable, offline, mismo código en todas las plataformas.
 
-Versión del documento: 1.3 · 2026-12-15
+Versión del documento: 1.4 · 2026-12-15
 
 ---
 
@@ -56,7 +56,8 @@ Versión del documento: 1.3 · 2026-12-15
 - Importar archivos de audio locales (mp3, m4a/aac, wav, flac, ogg según soporte del navegador).
 - Biblioteca de canciones persistente (IndexedDB).
 - Reproducción con bucle A/B exacto, activable/desactivable.
-- Varios bucles con nombre por canción.
+- **Varios bucles con nombre por canción.** El botón «Nuevo bucle» pide un nombre. El primero se guarda con A y B donde estén; los siguientes se crean en el cabezal (5 s). Suena uno cada vez: el activo es el que editan los selectores, y tocar otro de la lista cambia a él.
+- **Modo entrenar:** empieza a X %, sube Y % cada N repeticiones del bucle hasta el objetivo (100 % por defecto). El cambio de velocidad entra justo en el salto de B a A.
 - **Exportar e importar los bucles de una canción** (archivo `.waveloop.json`).
 - Velocidad 25 %–150 % sin cambio de tono, pensada para **bajar progresivamente**: pasos directos 100 · 90 · 80 · 70 · 60 · 50 %, botones −5/−1/+1/+5 % y deslizador.
 - Afinación de referencia opcional: La de origen (440 Hz por defecto) → La de destino (p. ej. 432, 442, 444 Hz), con el tempo intacto.
@@ -70,7 +71,7 @@ Versión del documento: 1.3 · 2026-12-15
 **Fuera (de momento)**
 
 - Pedal Bluetooth (aunque los atajos de teclado dejan el terreno preparado: los pedales envían teclas).
-- Entrenador de velocidad automático, cuenta atrás, metrónomo → v1.1.
+- Cuenta atrás y metrónomo → v1.1.
 - Tiendas (Capacitor) → cuando haya usuarios que lo pidan.
 - Sincronización en la nube, cuentas, compartir bucles.
 - Detección de BPM/acordes.
@@ -225,6 +226,10 @@ El nodo expone `inputTime` (posición en el buffer de entrada) actualizado por `
 - `position()` extrapola en cada frame: `pos = lastInput + (ctx.currentTime − lastCtx) · rate`, se envuelve dentro de [A, B) si el bucle está activo y se resta la latencia (`− latency · rate`) para que lo que se **ve** coincida con lo que se **oye**.
 - La extrapolación da un cabezal a 60 fps perfectamente liso aunque los datos reales lleguen cada 20 ms. Al recibir un dato nuevo, si la diferencia con el extrapolado supera 10 ms, se corrige con un pequeño *lerp* en 2–3 frames, nunca con un salto visible (salvo seek o salto de bucle, que sí son saltos).
 
+**Reloj suavizado (implementado).** `currentTime` avanza a saltos (bloques de audio), lo que hacía temblar la onda al seguir al cabezal. El motor usa `getOutputTimestamp()` (o `currentTime − outputLatency`) extrapolado con `performance.now()`. El error se corrige poco a poco (6 % por lectura y salto directo si supera 40 ms) y el reloj nunca retrocede. La vista pide la posición con el `timestamp` del `requestAnimationFrame`, así que el movimiento sigue exactamente el ritmo de la pantalla. Medido: desviación máxima de 0,003 px por frame.
+
+**Saltos del bucle y entrenar.** Mientras suena con el bucle activo, el motor calcula con su modelo de segmentos el instante exacto del próximo salto B→A. Unos 0,15 s antes lo anuncia (`onBeforeWrap`), para poder programar en ese instante un cambio (`setRateAt`), y justo después avisa de la repetición completada (`onWrap`). El cambio programado solo se da por hecho si el salto ocurre; cualquier acción manual (mover A/B, pausar, cambiar la velocidad) lo cancela.
+
 ### 5.7 Velocidad progresiva y afinación
 
 **Velocidad (el tono nunca cambia por bajar la velocidad)**
@@ -302,7 +307,8 @@ interface Viewport { start: number; pxPerSec: number; }   // start en segundos
 | Ajustar a canción | botón "⤢ todo" / tecla `Shift+Z` | botón |
 | Zoom rápido | doble clic (×2 anclado) | doble tap |
 
-- Todo con **Pointer Events** y `setPointerCapture`; listeners `passive` donde no se llama a `preventDefault`; `touch-action: none` en el canvas.
+- Todo con **Pointer Events** y `setPointerCapture`. El canvas usa `touch-action: pan-y`: deslizar en vertical desplaza la página y en horizontal mueve la onda. `pointercancel` (el navegador se queda el gesto) nunca cuenta como toque.
+- **Táctil:** las asas A/B se agarran a ±26 px y sus líneas a ±16 px en toda la altura. La franja entre A y B **solo** se agarra por su asa central (±24 px), para no mover el bucle entero por accidente. La tolerancia para distinguir toque de arrastre es de 10 px. Tocar después de B con Repetir activo salta ahí, desactiva el bucle y lo avisa.
 - Al arrastrar un marcador cerca del borde del viewport, **auto-scroll** suave.
 - Al arrastrar un marcador se muestra una **lupa** flotante con la posición exacta (mm:ss.mmm) y, por debajo de 2 ms/px, un recorte ampliado de la onda alrededor del marcador.
 
@@ -327,7 +333,8 @@ Detalles de calidad:
 
 Modos: **suave** (por defecto), **por páginas**, **ninguno**.
 
-- *Suave:* mientras suena, el viewport se desplaza para mantener el cabezal en el **35 % del ancho**, usando el mismo suavizado exponencial (τ = 120 ms) → la onda fluye bajo un cabezal casi quieto. Al saltar el bucle, el viewport salta con animación de 180 ms, no instantánea.
+- *Suave:* mientras suena, la vista va **pegada al cabezal** en el 35 % del ancho, sin retraso. Si estaba desplazada (al empezar a seguir o tras un salto del bucle), la diferencia se reduce de forma exponencial (τ = 140 ms) mientras la vista sigue moviéndose con la canción.
+- Las columnas de la onda están **ancladas al tiempo absoluto** (cada columna representa siempre las mismas muestras y solo se traslada), y la regla, las marcas y el cabezal se dibujan con posición subpíxel. Así nada titila ni avanza a saltos de píxel.
 - Cualquier gesto del usuario sobre la onda **pausa el seguimiento**; se reanuda solo tras 2.5 s sin interacción o al pulsar el botón "seguir". El icono del botón indica el estado.
 - Con el bucle activo y zoom ≥ bucle, el seguimiento no mueve nada: el bucle cabe entero y el cabezal se mueve él.
 
@@ -722,6 +729,6 @@ Cada fase termina con algo que se puede probar. No se empieza la siguiente sin c
 
 ## 15. Después de la v1
 
-- **v1.1:** entrenador de velocidad (empieza a X %, +N % cada M repeticiones, con tope), cuenta atrás antes de cada repetición, metrónomo opcional sobre el bucle.
+- **v1.1:** cuenta atrás antes de cada repetición, metrónomo opcional sobre el bucle.
 - **v1.2:** pedal Bluetooth (mapeo de teclas configurable; la base ya está con los atajos), marcadores sueltos (no solo A/B), notas de texto por bucle.
 - **v2:** Capacitor para App Store / Play Store (audio en segundo plano en iOS, "abrir con" nativo), detección de BPM.
