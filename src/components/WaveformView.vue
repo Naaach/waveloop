@@ -472,7 +472,7 @@ function frame(ts: number) {
     }
   }
   // Auto-desplazamiento al arrastrar un selector cerca del borde
-  if ((mode === 'marker' || mode === 'band') && dragX !== null) {
+  if ((mode === 'marker' || mode === 'band') && dragX !== null && edgeArmed) {
     const edge = 28
     let d = 0
     if (dragX < edge) d = -(edge - dragX) * 0.6
@@ -510,12 +510,14 @@ function frame(ts: number) {
 }
 
 // ---------- Gestos ----------
-type Mode = 'none' | 'pending' | 'pan' | 'marker' | 'band' | 'pinch' | 'markerPinch'
+type Mode = 'none' | 'pending' | 'pan' | 'markerPending' | 'marker' | 'bandPending' | 'band' | 'pinch' | 'markerPinch'
 let mode: Mode = 'none'
 const pointers = new Map<number, { x: number; y: number; type: string }>()
 let primaryId = -1
 let startX = 0, startY = 0, lastX = 0, downTime = 0
 let dragX: number | null = null
+/** El auto-desplazamiento en los bordes solo se activa tras salir de ellos una vez. */
+let edgeArmed = false
 let which: 'a' | 'b' = 'a'
 let grab = 0
 let bandT0 = 0, bandA0 = 0, bandB0 = 0
@@ -551,7 +553,7 @@ function hitTest(x: number, y: number, touch: boolean): 'a' | 'b' | 'band' | 'ru
     if (g !== null && Math.abs(x - g) <= (touch ? 24 : 14)) return 'band'
   }
   // Las líneas también se pueden agarrar
-  const lr = touch ? 16 : 5
+  const lr = touch ? 12 : 5
   if (y > RULER_H && (da <= lr || db <= lr)) return da <= db ? 'a' : 'b'
   if (y < RULER_H) return 'ruler'
   return 'wave'
@@ -596,25 +598,21 @@ function onDown(e: PointerEvent) {
     startY = y
     downTime = performance.now()
     const hit = hitTest(x, y, e.pointerType !== 'mouse')
+    // Agarrar no mueve nada: solo cuando el dedo se desplaza de verdad (evita
+    // que un toque o el temblor del dedo cambie A/B).
     if (hit === 'a' || hit === 'b') {
-      mode = 'marker'
+      mode = 'markerPending'
       which = hit
-      grab = tx(markerTime()) - x
-      dragX = x
-    } else if (hit === 'band') {
-      mode = 'band'
-      bandT0 = viewport.pxToTime(x)
-      bandA0 = player.a
-      bandB0 = player.b
-      dragX = x
-    } else mode = 'pending'
+    } else if (hit === 'band') mode = 'bandPending'
+    else mode = 'pending'
   } else if (pointers.size === 2) {
     pinchDist = dist()
     pinchPps = viewport.current.pps
-    if (mode === 'marker') {
+    if (mode === 'marker' || mode === 'markerPending') {
+      grab = tx(markerTime()) - pointers.get(primaryId)!.x
       mode = 'markerPinch'
-    } else if (mode === 'band') {
-      commitMarkers()
+    } else if (mode === 'band' || mode === 'bandPending') {
+      if (mode === 'band') commitMarkers()
       mode = 'pinch'
       pinchT = viewport.pxToTime(midX())
     } else {
@@ -638,12 +636,27 @@ function onMove(e: PointerEvent) {
   pointers.set(e.pointerId, { x, y, type: e.pointerType })
   lastInteraction = performance.now()
   const slop = e.pointerType === 'mouse' ? 5 : 10
+  const dragSlop = e.pointerType === 'mouse' ? 3 : 8
   if (mode === 'pending' && Math.abs(x - startX) > slop) mode = 'pan'
+  if (e.pointerId === primaryId && (mode === 'markerPending' || mode === 'bandPending') && Math.abs(x - startX) > dragSlop) {
+    // Empieza el arrastre desde donde está el dedo ahora: sin salto.
+    if (mode === 'markerPending') {
+      mode = 'marker'
+      grab = tx(markerTime()) - x
+    } else {
+      mode = 'band'
+      bandT0 = viewport.pxToTime(x)
+      bandA0 = player.a
+      bandB0 = player.b
+    }
+    edgeArmed = x > 40 && x < W - 40
+  }
   if (mode === 'pan' && e.pointerId === primaryId) {
     viewport.panPx(-(x - lastX))
     lastX = x
   } else if ((mode === 'marker' || mode === 'band') && e.pointerId === primaryId) {
     dragX = x
+    if (x > 40 && x < W - 40) edgeArmed = true
     applyDrag(x)
   } else if (mode === 'pinch') {
     viewport.setDirect(pinchT, midX(), (pinchPps * dist()) / pinchDist)
@@ -683,6 +696,8 @@ function onUp(e: PointerEvent) {
     commitMarkers(mode === 'marker' ? which : 'both')
     mode = 'none'
     dragX = null
+  } else if (mode === 'markerPending' || mode === 'bandPending') {
+    mode = 'none' // toque sin arrastrar: no cambia nada
   } else if (mode === 'markerPinch') {
     if (e.pointerId === primaryId) {
       commitMarkers(which)

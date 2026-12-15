@@ -2,7 +2,7 @@
 
 > Reproductor A/B para practicar música: bucles precisos al milisegundo, bajada de velocidad progresiva sin perder el tono, cambio opcional de afinación de referencia (440 Hz → 432, 442…) y una forma de onda con zoom fluido. PWA instalable, offline, mismo código en todas las plataformas.
 
-Versión del documento: 1.4 · 2026-12-15
+Versión del documento: 1.5 · 2026-12-15
 
 ---
 
@@ -56,7 +56,7 @@ Versión del documento: 1.4 · 2026-12-15
 - Importar archivos de audio locales (mp3, m4a/aac, wav, flac, ogg según soporte del navegador).
 - Biblioteca de canciones persistente (IndexedDB).
 - Reproducción con bucle A/B exacto, activable/desactivable.
-- **Varios bucles con nombre por canción.** El botón «Nuevo bucle» pide un nombre. El primero se guarda con A y B donde estén; los siguientes se crean en el cabezal (5 s). Suena uno cada vez: el activo es el que editan los selectores, y tocar otro de la lista cambia a él.
+- **Varios bucles con nombre por canción.** A y B son la selección de trabajo. «Nuevo bucle» pide un nombre y guarda A y B **tal como están**. Tocar un bucle de la lista lo carga en A y B y lo deja activo; suena uno cada vez. Mover A/B **nunca** cambia un bucle guardado por sí solo: aparece «Has movido A o B» con **Guardar cambios** y **Deshacer**. Si cambias de bucle con cambios sin guardar, se pide confirmación. La selección (aunque no esté guardada) se recuerda al volver a abrir la canción.
 - **Modo entrenar:** empieza a X %, sube Y % cada N repeticiones del bucle hasta el objetivo (100 % por defecto). El cambio de velocidad entra justo en el salto de B a A.
 - **Exportar e importar los bucles de una canción** (archivo `.waveloop.json`).
 - Velocidad 25 %–150 % sin cambio de tono, pensada para **bajar progresivamente**: pasos directos 100 · 90 · 80 · 70 · 60 · 50 %, botones −5/−1/+1/+5 % y deslizador.
@@ -308,7 +308,7 @@ interface Viewport { start: number; pxPerSec: number; }   // start en segundos
 | Zoom rápido | doble clic (×2 anclado) | doble tap |
 
 - Todo con **Pointer Events** y `setPointerCapture`. El canvas usa `touch-action: pan-y`: deslizar en vertical desplaza la página y en horizontal mueve la onda. `pointercancel` (el navegador se queda el gesto) nunca cuenta como toque.
-- **Táctil:** las asas A/B se agarran a ±26 px y sus líneas a ±16 px en toda la altura. La franja entre A y B **solo** se agarra por su asa central (±24 px), para no mover el bucle entero por accidente. La tolerancia para distinguir toque de arrastre es de 10 px. Tocar después de B con Repetir activo salta ahí, desactiva el bucle y lo avisa.
+- **Táctil:** tocar un selector no lo mueve; el arrastre empieza al desplazar el dedo más de 8 px (3 px con ratón) y continúa desde donde está el dedo, sin salto. El desplazamiento automático en los bordes solo se activa después de haber salido de ellos. Las asas A/B se agarran a ±26 px y sus líneas a ±12 px en toda la altura. La franja entre A y B **solo** se agarra por su asa central (±24 px), para no mover el bucle entero por accidente. La tolerancia para distinguir toque de arrastre es de 10 px. Tocar después de B con Repetir activo salta ahí, desactiva el bucle y lo avisa.
 - Al arrastrar un marcador cerca del borde del viewport, **auto-scroll** suave.
 - Al arrastrar un marcador se muestra una **lupa** flotante con la posición exacta (mm:ss.mmm) y, por debajo de 2 ms/px, un recorte ampliado de la onda alrededor del marcador.
 

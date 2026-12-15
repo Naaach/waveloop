@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue'
-import { Plus, Pencil, ChevronUp, ChevronDown, Trash2, Download, Upload, Crosshair } from 'lucide-vue-next'
-import { player, nudge, markerHere, setMarkerTime, newLoop, selectLoop, renameLoop, removeLoop, moveLoop, exportLoops, importLoops } from '../stores/player'
+import { Plus, Pencil, ChevronUp, ChevronDown, Trash2, Download, Upload, Crosshair, Save, Undo2 } from 'lucide-vue-next'
+import { player, nudge, markerHere, setMarkerTime, newLoop, selectLoop, renameLoop, removeLoop, moveLoop, exportLoops, importLoops, activeModified, saveActiveLoop, revertActiveLoop } from '../stores/player'
 import { formatTime } from '../waveform/format'
 import TimeField from './TimeField.vue'
 import RepeatButton from './RepeatButton.vue'
@@ -16,6 +16,8 @@ const renameText = ref('')
 const renameInput = ref<HTMLInputElement[]>()
 
 const active = computed(() => player.loops.find((l) => l.id === player.activeLoopId) ?? null)
+// Depende de A/B y del bucle activo: se recalcula al mover los selectores
+const modified = computed(() => (void player.a, void player.b, void player.loops.length, activeModified()))
 
 async function startNew() {
   newName.value = ''
@@ -60,13 +62,12 @@ const label = (ms: number) => (ms > 0 ? `+${ms}` : `−${-ms}`)
       <button class="key small dark" type="submit">Crear</button>
       <button class="flat" type="button" @click="naming = false">Cancelar</button>
     </form>
-    <p v-if="naming" class="hint">
-      {{ player.loops.length ? 'Se crea en el cabezal, de ahí a 5 s. Luego ajusta A y B en la onda.' : 'Se guarda con A y B donde están ahora.' }}
-    </p>
+    <p v-if="naming" class="hint tnum">Se guarda con A y B donde están ahora ({{ formatTime(player.a, 2) }} – {{ formatTime(player.b, 2) }}).</p>
 
     <p v-if="!player.loops.length && !naming" class="empty">Coloca A y B en la onda y pulsa «Nuevo bucle» para guardarlo con un nombre. Puedes tener tantos como quieras; suena uno cada vez.</p>
+    <p v-else-if="player.loops.length && !naming" class="empty small">Para otro bucle: coloca A y B en otra parte y pulsa «Nuevo bucle». Tocar uno de la lista lo carga.</p>
 
-    <ol v-else-if="player.loops.length" class="list">
+    <ol v-if="player.loops.length" class="list">
       <li v-for="l in player.loops" :key="l.id" class="item" :class="{ active: l.id === player.activeLoopId }">
         <form v-if="renaming === l.id" class="name-row" @submit.prevent="confirmRename">
           <input ref="renameInput" v-model="renameText" class="field" aria-label="Nuevo nombre" maxlength="40" />
@@ -78,11 +79,18 @@ const label = (ms: number) => (ms > 0 ? `+${ms}` : `−${-ms}`)
             <span class="name">{{ l.name }}</span>
             <span class="range tnum">{{ formatTime(l.a, 2) }} – {{ formatTime(l.b, 2) }}</span>
           </button>
-          <div v-if="l.id === player.activeLoopId" class="tools">
-            <button class="flat" title="Renombrar" aria-label="Renombrar" @click="startRename(l.id, l.name)"><Pencil /></button>
-            <button class="flat" title="Subir" aria-label="Subir" @click="moveLoop(l.id, -1)"><ChevronUp /></button>
-            <button class="flat" title="Bajar" aria-label="Bajar" @click="moveLoop(l.id, 1)"><ChevronDown /></button>
-            <button class="flat danger" title="Eliminar" aria-label="Eliminar" @click="confirmDelete(l.id, l.name)"><Trash2 /></button>
+          <div v-if="l.id === player.activeLoopId" class="actions">
+            <template v-if="modified">
+              <span class="changed">Has movido A o B: aún no está guardado en «{{ l.name }}»</span>
+              <button class="key small dark" @click="saveActiveLoop"><Save /> Guardar cambios</button>
+              <button class="flat" @click="revertActiveLoop"><Undo2 /> Deshacer</button>
+            </template>
+            <template v-else>
+              <button class="flat" @click="startRename(l.id, l.name)"><Pencil /> Renombrar</button>
+              <button class="flat" aria-label="Subir en la lista" title="Subir" @click="moveLoop(l.id, -1)"><ChevronUp /></button>
+              <button class="flat" aria-label="Bajar en la lista" title="Bajar" @click="moveLoop(l.id, 1)"><ChevronDown /></button>
+              <button class="flat danger" @click="confirmDelete(l.id, l.name)"><Trash2 /> Eliminar</button>
+            </template>
           </div>
         </template>
       </li>
@@ -90,7 +98,7 @@ const label = (ms: number) => (ms > 0 ? `+${ms}` : `−${-ms}`)
 
     <div class="editor">
       <h3 class="sub">
-        <template v-if="active">Ajustar «{{ active.name }}»</template>
+        <template v-if="active">A y B de «{{ active.name }}»{{ modified ? ' (sin guardar)' : '' }}</template>
         <template v-else>Ajustar A y B</template>
         <span class="legend-note tnum">dura {{ (player.b - player.a).toFixed(3) }} s</span>
       </h3>
@@ -147,14 +155,14 @@ const label = (ms: number) => (ms > 0 ? `+${ms}` : `−${-ms}`)
 }
 .item {
   display: flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 50px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
   border-bottom: 1px solid var(--plate-line);
-  padding: 4px 2px;
+  padding: 4px 0;
 }
 .pick {
-  flex: 1;
+  width: 100%;
   min-width: 0;
   display: flex;
   align-items: center;
@@ -199,11 +207,34 @@ const label = (ms: number) => (ms > 0 ? `+${ms}` : `−${-ms}`)
 .item.active .range {
   color: color-mix(in srgb, var(--page) 70%, transparent);
 }
-.tools {
+.actions {
   display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  padding: 2px 4px 6px;
 }
-.tools .flat {
+.actions .flat {
   padding: 0 8px;
+}
+.changed {
+  flex-basis: 100%;
+  padding: 2px 4px 4px;
+  font-size: 13px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.changed::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--led);
+}
+.empty.small {
+  font-size: 13px;
 }
 .editor {
   border-top: 1px solid var(--plate-line);

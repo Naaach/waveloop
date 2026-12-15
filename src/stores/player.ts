@@ -140,7 +140,8 @@ function applyState(st: SongState | undefined, duration: number) {
   engine.setVolume(player.volume)
 
   const active = player.loops.find((l) => l.id === player.activeLoopId)
-  const loop = active ?? st?.draftLoop ?? { a: duration * 0.25, b: duration * 0.5 }
+  // A y B vuelven tal como se dejaron (aunque no se hubieran guardado en el bucle)
+  const loop = st?.draftLoop ?? active ?? { a: duration * 0.25, b: duration * 0.5 }
   player.a = Math.min(loop.a, duration)
   player.b = Math.min(Math.max(loop.b, player.a + MIN_LOOP), duration)
   engine.setLoop(player.a, player.b, false)
@@ -207,12 +208,7 @@ export function commitMarkers(which: 'a' | 'b' | 'both' = 'both', snap = true) {
     const b = which !== 'a' ? snapToZeroCrossing(audioData.mono, sr, player.b) : player.b
     setMarkers(a, b)
   }
-  const active = player.loops.find((l) => l.id === player.activeLoopId)
-  if (active) {
-    active.a = player.a
-    active.b = player.b
-    void store.putLoop({ ...active })
-  }
+  // Los bucles guardados no se tocan aquí: solo cambian con «Guardar cambios».
   scheduleSave()
 }
 
@@ -247,33 +243,50 @@ export function toggleLoop() {
   setLoopEnabled(!player.loopEnabled)
 }
 
-/**
- * Crea un bucle con nombre y lo deja activo.
- * El primero se crea con los selectores tal como estén; los siguientes, en el
- * cabezal (de ahí 5 s), para que cada bucle sea una sección distinta.
- */
+/** Guarda A y B tal como están ahora como un bucle nuevo con nombre, y lo deja activo. */
 export async function newLoop(name?: string) {
   if (!player.song) return
   const n = player.loops.length
-  const d = player.duration
-  let a = player.a, b = player.b
-  if (n > 0) {
-    a = Math.min(engine.position(), Math.max(0, d - 5))
-    b = Math.min(d, a + 5)
-  }
   const loop: Loop = {
     id: store.uid(),
     songId: player.song.id,
     name: name?.trim() || `Bucle ${n + 1}`,
-    a,
-    b,
+    a: player.a,
+    b: player.b,
     color: 0,
     order: n,
     createdAt: Date.now(),
   }
   await store.putLoop(loop)
   player.loops.push(loop)
-  activate(loop)
+  player.activeLoopId = loop.id
+  scheduleSave()
+}
+
+const EPS = 0.0005
+/** ¿A/B difieren del bucle activo guardado? */
+export function activeModified() {
+  const l = player.loops.find((x) => x.id === player.activeLoopId)
+  return !!l && (Math.abs(l.a - player.a) > EPS || Math.abs(l.b - player.b) > EPS)
+}
+
+/** Guarda la posición actual de A y B en el bucle activo. */
+export async function saveActiveLoop() {
+  const l = player.loops.find((x) => x.id === player.activeLoopId)
+  if (!l) return
+  l.a = player.a
+  l.b = player.b
+  await store.putLoop({ ...l })
+  toast(`«${l.name}» guardado.`)
+}
+
+/** Vuelve a poner A y B como están guardados en el bucle activo. */
+export function revertActiveLoop() {
+  const l = player.loops.find((x) => x.id === player.activeLoopId)
+  if (!l) return
+  setMarkers(l.a, l.b)
+  viewport.zoomTo(l.a, l.b)
+  scheduleSave()
 }
 
 function activate(loop: Loop) {
@@ -289,7 +302,15 @@ function activate(loop: Loop) {
 /** Cambia al bucle elegido (solo hay uno activo a la vez). */
 export function selectLoop(id: string) {
   const loop = player.loops.find((l) => l.id === id)
-  if (!loop || player.activeLoopId === id) return
+  if (!loop) return
+  if (player.activeLoopId === id) {
+    if (activeModified()) revertActiveLoop()
+    return
+  }
+  if (activeModified()) {
+    const cur = player.loops.find((l) => l.id === player.activeLoopId)
+    if (cur && !confirm(`Has movido A/B de «${cur.name}» sin guardar. ¿Cambiar a «${loop.name}» y descartar esos cambios?`)) return
+  }
   activate(loop)
 }
 
