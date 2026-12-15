@@ -1,14 +1,13 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue'
-import { Plus, Pencil, ChevronUp, ChevronDown, Trash2, Download, Upload, Crosshair, Save, Undo2 } from 'lucide-vue-next'
-import { player, nudge, markerHere, setMarkerTime, newLoop, selectLoop, renameLoop, removeLoop, moveLoop, exportLoops, importLoops, activeModified, saveActiveLoop, revertActiveLoop } from '../stores/player'
+import { Plus, Pencil, ChevronUp, ChevronDown, Trash2, Crosshair, Save, Undo2 } from 'lucide-vue-next'
+import { player, nudge, markerHere, setMarkerTime, newLoop, selectLoop, renameLoop, removeLoop, moveLoop, activeModified, saveActiveLoop, revertActiveLoop } from '../stores/player'
 import { formatTime } from '../waveform/format'
 import TimeField from './TimeField.vue'
 import RepeatButton from './RepeatButton.vue'
 import { m } from '../i18n'
 
 const steps = [-100, -10, -1, 1, 10, 100]
-const fileInput = ref<HTMLInputElement>()
 const naming = ref(false)
 const newName = ref('')
 const nameInput = ref<HTMLInputElement>()
@@ -42,11 +41,6 @@ async function confirmRename() {
 }
 function confirmDelete(id: string, name: string) {
   if (confirm(m.value.loops.deleteConfirm(name))) void removeLoop(id)
-}
-function onImport(e: Event) {
-  const f = (e.target as HTMLInputElement).files?.[0]
-  if (f) void importLoops(f)
-  ;(e.target as HTMLInputElement).value = ''
 }
 const label = (ms: number) => (ms > 0 ? `+${ms}` : `−${-ms}`)
 </script>
@@ -113,14 +107,8 @@ const label = (ms: number) => (ms > 0 ? `+${ms}` : `−${-ms}`)
         <button class="flat here" :title="m.loops.hereTitle(mk.toUpperCase(), mk === 'a' ? 'I' : 'O')" @click="markerHere(mk)"><Crosshair /> {{ m.common.here }}</button>
       </div>
 
-      <label class="check"><input v-model="player.snapZero" type="checkbox" /> {{ m.loops.snap }}</label>
     </div>
 
-    <div class="io">
-      <button class="flat" @click="exportLoops"><Download /> {{ m.loops.export }}</button>
-      <button class="flat" @click="fileInput?.click()"><Upload /> {{ m.loops.import }}</button>
-      <input ref="fileInput" type="file" accept=".json,application/json" hidden @change="onImport" />
-    </div>
   </section>
 </template>
 

@@ -21,6 +21,13 @@ export const en: Messages = {
     reload: 'Reload',
     untitled: 'Untitled',
   },
+  more: {
+    title: 'More options',
+    open: 'More',
+    practice: 'Auto speed-up: plan',
+    loopsFile: 'Loops file',
+    loopsFileHint: 'To keep a copy or move your loops to another device (no audio).',
+  },
   footer: {
     settings: 'Settings',
     shortcuts: 'Keyboard shortcuts',
@@ -190,7 +197,7 @@ export const en: Messages = {
     follow: 'Follow the playhead when opening a song',
     followHint: 'The view moves along with the song while it plays. Each song then remembers what you choose there.',
     snap: 'Avoid clicks when jumping from B to A',
-    snapHint: 'When you let go of A or B, they snap to the nearest zero crossing (5 ms at most). Default for new songs.',
+    snapHint: 'When you let go of A or B, they snap to the nearest zero crossing (5 ms at most) so the jump doesn’t click.',
     storage: 'Storage',
     storageIntro: 'Everything is stored on this device, inside the browser. Nothing is uploaded.',
     songs: (n: number) => `${n} ${plural(n, 'song', 'songs')}`,

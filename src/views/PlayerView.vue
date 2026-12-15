@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { onBeforeUnmount, watch } from 'vue'
+import { onBeforeUnmount, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { ChevronLeft } from 'lucide-vue-next'
+import { ChevronLeft, SlidersHorizontal } from 'lucide-vue-next'
 import { player, openSong, closeSong } from '../stores/player'
 import { engine } from '../engine/AudioEngine'
 import { usePlayerShortcuts } from '../composables/useShortcuts'
@@ -9,13 +9,13 @@ import WaveformView from '../components/WaveformView.vue'
 import TransportBar from '../components/TransportBar.vue'
 import LoopPanel from '../components/LoopPanel.vue'
 import SpeedPanel from '../components/SpeedPanel.vue'
-import TuningPanel from '../components/TuningPanel.vue'
-import TrainingPanel from '../components/TrainingPanel.vue'
+import MoreSheet from '../components/MoreSheet.vue'
 import SiteFooter from '../components/SiteFooter.vue'
 import { m } from '../i18n'
 
 const props = defineProps<{ id: string }>()
 const router = useRouter()
+const moreOpen = ref(false)
 
 watch(
   () => props.id,
@@ -30,6 +30,7 @@ usePlayerShortcuts()
   <div class="player">
     <header class="top">
       <button class="flat back" :aria-label="m.player.backToSongs" @click="router.push('/')"><ChevronLeft /> {{ m.player.songs }}</button>
+      <button v-if="player.status !== 'error'" class="key small" :aria-label="m.more.title" @click="moreOpen = true"><SlidersHorizontal /> {{ m.more.open }}</button>
     </header>
 
     <div v-if="player.status === 'error'" class="plate error">
@@ -51,12 +52,11 @@ usePlayerShortcuts()
       </div>
 
       <div class="panels">
-        <SpeedPanel class="p-speed" />
-        <LoopPanel class="p-loop" />
-        <TrainingPanel class="p-train" />
-        <TuningPanel class="p-tune" />
+        <SpeedPanel />
+        <LoopPanel />
       </div>
       <SiteFooter />
+      <MoreSheet :open="moreOpen" @close="moreOpen = false" />
     </template>
   </div>
 </template>
@@ -73,6 +73,7 @@ usePlayerShortcuts()
 .top {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   min-height: 44px;
 }
 .back {
@@ -134,19 +135,6 @@ usePlayerShortcuts()
 .panels {
   display: grid;
   gap: 14px;
-  grid-template-areas: 'speed' 'loop' 'train' 'tune';
-}
-.p-speed {
-  grid-area: speed;
-}
-.p-loop {
-  grid-area: loop;
-}
-.p-tune {
-  grid-area: tune;
-}
-.p-train {
-  grid-area: train;
 }
 @media (min-width: 920px) {
   .player {
@@ -157,9 +145,7 @@ usePlayerShortcuts()
     padding: 20px 20px 24px;
   }
   .panels {
-    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
-    grid-template-areas: 'loop speed' 'loop train' 'loop tune';
-    grid-template-rows: auto auto 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
     align-items: start;
   }
 }

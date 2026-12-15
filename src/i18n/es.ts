@@ -20,6 +20,13 @@ export const es = {
     reload: 'Recargar',
     untitled: 'Sin título',
   },
+  more: {
+    title: 'Más opciones',
+    open: 'Más',
+    practice: 'Subir sola: plan',
+    loopsFile: 'Archivo de bucles',
+    loopsFileHint: 'Para guardar una copia o pasar los bucles a otro dispositivo (sin el audio).',
+  },
   footer: {
     settings: 'Ajustes',
     shortcuts: 'Atajos de teclado',
@@ -189,7 +196,7 @@ export const es = {
     follow: 'Seguir el cabezal al abrir una canción',
     followHint: 'La vista acompaña a la canción mientras suena. Cada canción recuerda luego lo que elijas en ella.',
     snap: 'Evitar clics en el salto de B a A',
-    snapHint: 'Al soltar A o B los ajusta al cruce por cero más cercano (como mucho 5 ms). Valor por defecto para canciones nuevas.',
+    snapHint: 'Al soltar A o B los ajusta al cruce por cero más cercano (como mucho 5 ms) para que el salto no haga clic.',
     storage: 'Almacenamiento',
     storageIntro: 'Todo se guarda en este dispositivo, dentro del navegador. Nada se sube a internet.',
     songs: (n: number) => `${n} ${plural(n, 'canción', 'canciones')}`,

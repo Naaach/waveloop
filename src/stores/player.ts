@@ -129,7 +129,7 @@ function applyState(st: SongState | undefined, duration: number) {
   player.tuningTo = st?.tuningToHz ?? 440
   player.volume = st?.volume ?? 1
   player.follow = st?.follow ?? settings.followByDefault
-  player.snapZero = st?.snapZero ?? settings.snapByDefault
+  player.snapZero = settings.snapByDefault
   training.active = false
   training.finished = false
   training.reps = 0
@@ -546,7 +546,11 @@ export async function flushState() {
   await store.putSongState(state)
 }
 
-watch(() => [player.follow, player.snapZero], scheduleSave)
+watch(() => player.follow, scheduleSave)
+watch(
+  () => settings.snapByDefault,
+  (v) => (player.snapZero = v),
+)
 
 // Bucles precalculados (Ajustes › Reproducción)
 watch(
