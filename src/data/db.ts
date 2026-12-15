@@ -1,4 +1,5 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
+import { t } from '../i18n'
 
 export interface SongMeta {
   id: string
@@ -80,7 +81,7 @@ export async function countLoopsBySong(): Promise<Record<string, number>> {
 }
 
 export function titleFromFile(name: string) {
-  return name.replace(/\.[^.]+$/, '').replace(/[_]+/g, ' ').trim() || 'Sin título'
+  return name.replace(/\.[^.]+$/, '').replace(/[_]+/g, ' ').trim() || t().app.untitled
 }
 
 export async function addSong(file: File): Promise<SongMeta> {

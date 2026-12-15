@@ -4,6 +4,8 @@ Reproductor para practicar música: bucle A/B exacto, **bajar la velocidad sin c
 
 La especificación completa está en [SPEC.md](./SPEC.md).
 
+Idiomas: español e inglés (`src/i18n/`). Datos del aviso legal: `src/legal.ts`.
+
 ## Desarrollo
 
 ```bash
@@ -41,4 +43,4 @@ Requiere Node 22 (ver `.nvmrc`). Añade `?debug` a la URL para tener `window.__w
 
 ## Atajos (escritorio)
 
-`Espacio` reproducir/pausa · `I`/`O` A/B en el cursor · `L` repetir A–B · `Enter` ir a A · `←/→` ±5 s (`Shift` 1 s, `Alt` mueve el último selector 10 ms) · `[`/`]` velocidad ±1 % (`Shift` ±5 %) · `0` 100 % · `+`/`−` zoom · `Z` ver bucle · `Shift+Z` ver todo
+Dentro de la app, en Atajos de teclado (o pulsando `?`). Resumen: `Espacio` reproducir/pausa · `I`/`O` A/B en el cursor · `L` repetir A–B · `Intro` ir a A · `←/→` saltar · `↑/↓` velocidad ±1 % (`Mayús` ±5 %) · `0` 100 % · `+`/`−` zoom · `Z` ver bucle · `Mayús+Z` ver todo

@@ -4,6 +4,8 @@ import { SkipBack, Rewind, Play, Pause, FastForward, Repeat } from 'lucide-vue-n
 import { player, togglePlay, skip, goToA, toggleLoop, seek } from '../stores/player'
 import { formatTime, parseTime } from '../waveform/format'
 import TapeReel from './TapeReel.vue'
+import { settings } from '../stores/settings'
+import { m } from '../i18n'
 
 const editing = ref(false)
 const draft = ref('')
@@ -26,7 +28,7 @@ function commit() {
 </script>
 
 <template>
-  <section class="deck" aria-label="Reproducción">
+  <section class="deck" :aria-label="m.transport.label">
     <div class="counter-row">
       <TapeReel :fill="1 - progress" :spinning="player.playing" :rate="player.rate" />
       <div class="counter">
@@ -36,12 +38,12 @@ function commit() {
           v-model="draft"
           class="counter-input tnum"
           inputmode="decimal"
-          aria-label="Ir a la posición"
+          :aria-label="m.transport.goTo"
           @keydown.enter="commit"
           @keydown.esc="editing = false"
           @blur="commit"
         />
-        <button v-else class="digits" title="Toca para escribir una posición" :aria-label="`Posición ${formatTime(player.position)}. Toca para cambiarla`" @click="startEdit">
+        <button v-else class="digits" :title="m.transport.typeHint" :aria-label="m.transport.position(formatTime(player.position))" @click="startEdit">
           <span v-for="(c, i) in chars" :key="i" :class="/\d/.test(c) ? 'cell' : 'sep'">{{ c }}</span>
         </button>
         <div class="ab tnum">
@@ -52,23 +54,23 @@ function commit() {
       <TapeReel :fill="progress" :spinning="player.playing" :rate="player.rate" />
     </div>
 
-    <div class="keys" role="group" aria-label="Transporte">
-      <button class="key" title="Ir a A (Enter)" aria-label="Ir a A" @click="goToA"><SkipBack /></button>
-      <button class="key" title="Atrás 5 s (←)" aria-label="Atrás 5 segundos" @click="skip(-5)"><Rewind /><span class="k">5 s</span></button>
+    <div class="keys" role="group" :aria-label="m.transport.label">
+      <button class="key" :title="m.transport.goToATitle" :aria-label="m.transport.goToA" @click="goToA"><SkipBack /></button>
+      <button class="key" :title="m.transport.backTitle(settings.skipSeconds)" :aria-label="m.transport.back(settings.skipSeconds)" @click="skip(-settings.skipSeconds)"><Rewind /><span class="k">{{ settings.skipSeconds }} s</span></button>
       <button
         class="key dark play"
         :class="{ down: player.playing }"
         :disabled="player.status !== 'ready'"
-        :aria-label="player.playing ? 'Pausa' : 'Reproducir'"
+        :aria-label="player.playing ? m.transport.pause : m.transport.play"
         :aria-pressed="player.playing"
-        title="Reproducir / pausa (Espacio)"
+        :title="m.transport.playTitle"
         @click="togglePlay"
       >
         <span class="led" :class="{ on: player.playing }" />
         <Pause v-if="player.playing" /><Play v-else />
       </button>
-      <button class="key" title="Adelante 5 s (→)" aria-label="Adelante 5 segundos" @click="skip(5)"><span class="k">5 s</span><FastForward /></button>
-      <button class="key" :class="{ down: player.loopEnabled }" :aria-pressed="player.loopEnabled" title="Repetir A–B (L)" aria-label="Repetir A–B" @click="toggleLoop">
+      <button class="key" :title="m.transport.fwdTitle(settings.skipSeconds)" :aria-label="m.transport.fwd(settings.skipSeconds)" @click="skip(settings.skipSeconds)"><span class="k">{{ settings.skipSeconds }} s</span><FastForward /></button>
+      <button class="key" :class="{ down: player.loopEnabled }" :aria-pressed="player.loopEnabled" :title="m.transport.repeatTitle" :aria-label="m.transport.repeat" @click="toggleLoop">
         <Repeat /><span class="k">A–B</span>
       </button>
     </div>

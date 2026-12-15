@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { ui, dismissToast, toast } from './stores/ui'
 import { useRegisterSW } from 'virtual:pwa-register/vue'
+import { t, m } from './i18n'
 import { watch } from 'vue'
 
 const { needRefresh, updateServiceWorker } = useRegisterSW()
 watch(needRefresh, (v) => {
-  if (v) toast('Hay una versión nueva de WaveLoop.', { sticky: true, action: { label: 'Recargar', run: () => updateServiceWorker(true) } })
+  if (v) toast(t().app.newVersion, { sticky: true, action: { label: t().app.reload, run: () => updateServiceWorker(true) } })
 })
 </script>
 
@@ -16,7 +17,7 @@ watch(needRefresh, (v) => {
       <div v-for="t in ui.toasts" :key="t.id" class="toast">
         <span>{{ t.text }}</span>
         <button v-if="t.action" class="key small" @click="t.action.run()">{{ t.action.label }}</button>
-        <button class="flat close" aria-label="Cerrar" @click="dismissToast(t.id)">✕</button>
+        <button class="flat close" :aria-label="m.common.close" @click="dismissToast(t.id)">✕</button>
       </div>
     </TransitionGroup>
   </div>

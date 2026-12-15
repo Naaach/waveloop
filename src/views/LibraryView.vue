@@ -5,7 +5,10 @@ import { listSongs, addSong, deleteSong, putSong, countLoopsBySong, type SongMet
 import { formatDuration } from '../waveform/format'
 import { engine } from '../engine/AudioEngine'
 import { toast } from '../stores/ui'
-import { Plus, CassetteTape, Pencil, Trash2, Search } from 'lucide-vue-next'
+import { Plus, CassetteTape, Pencil, Trash2, Search, Settings } from 'lucide-vue-next'
+import SiteFooter from '../components/SiteFooter.vue'
+import LangSwitch from '../components/LangSwitch.vue'
+import { m } from '../i18n'
 
 const router = useRouter()
 const songs = ref<SongMeta[]>([])
@@ -30,7 +33,7 @@ async function refresh() {
 async function importFiles(files: FileList | File[]) {
   const list = [...files].filter((f) => f.type.startsWith('audio/') || /\.(mp3|m4a|aac|wav|flac|ogg|opus|webm)$/i.test(f.name))
   if (!list.length) {
-    toast('No es un archivo de audio.')
+    toast(m.value.library.notAudio)
     return
   }
   engine.ensureContext()
@@ -40,7 +43,7 @@ async function importFiles(files: FileList | File[]) {
     try {
       last = await addSong(f)
     } catch (e) {
-      toast(`No se ha podido guardar ${f.name}: ${(e as Error).message}`)
+      toast(m.value.library.saveFailed(f.name, (e as Error).message))
     } finally {
       importing.value = importing.value.filter((n) => n !== f.name)
     }
@@ -62,7 +65,7 @@ function open(s: SongMeta) {
 }
 
 async function remove(s: SongMeta) {
-  if (!confirm(`¿Eliminar "${s.title}" y sus bucles?`)) return
+  if (!confirm(m.value.library.deleteConfirm(s.title))) return
   await deleteSong(s.id)
   await refresh()
 }
@@ -118,48 +121,45 @@ onBeforeUnmount(() => {
   window.removeEventListener('drop', onDrop)
 })
 
-function ago(ts: number) {
-  if (!ts) return 'sin abrir'
-  const d = (Date.now() - ts) / 1000
-  if (d < 60) return 'ahora'
-  if (d < 3600) return `hace ${Math.floor(d / 60)} min`
-  if (d < 86400) return `hace ${Math.floor(d / 3600)} h`
-  return `hace ${Math.floor(d / 86400)} d`
-}
+const ago = (ts: number) => m.value.library.ago((Date.now() - ts) / 1000)
 </script>
 
 <template>
   <div class="library">
     <header class="top">
       <span class="brand">WaveLoop</span>
-      <button v-if="songs.length" class="key dark" @click="fileInput?.click()"><Plus /> Añadir canción</button>
+      <div class="actions">
+        <LangSwitch />
+        <RouterLink to="/ajustes" class="flat icon-link" :aria-label="m.footer.settings" :title="m.footer.settings"><Settings /></RouterLink>
+        <button v-if="songs.length" class="key dark" @click="fileInput?.click()"><Plus /> <span class="add-label">{{ m.library.add }}</span></button>
+      </div>
       <input ref="fileInput" type="file" accept="audio/*,.mp3,.m4a,.wav,.flac,.ogg" multiple hidden @change="onPick" />
     </header>
 
     <label v-if="songs.length > 4" class="search">
       <Search />
-      <input v-model="query" class="field" type="search" placeholder="Buscar canción" aria-label="Buscar canción" />
+      <input v-model="query" class="field" type="search" :placeholder="m.library.search" :aria-label="m.library.search" />
     </label>
 
-    <div v-if="importing.length" class="importing"><span class="spinner" aria-hidden="true" /> Guardando {{ importing[0] }}…</div>
+    <div v-if="importing.length" class="importing"><span class="spinner" aria-hidden="true" /> {{ m.library.saving(importing[0]) }}</div>
 
     <section v-if="!songs.length && !importing.length" class="empty">
       <div class="cassette" aria-hidden="true">
         <span class="hole" /><span class="hole" />
       </div>
-      <h1>Mete tu primera canción</h1>
-      <p>Elige un archivo de audio. Se guarda en este dispositivo y funciona sin conexión. También puedes arrastrarlo a esta ventana.</p>
-      <button class="key dark big" @click="fileInput?.click()"><Plus /> Añadir canción</button>
+      <h1>{{ m.library.emptyTitle }}</h1>
+      <p>{{ m.library.emptyText }}</p>
+      <button class="key dark big" @click="fileInput?.click()"><Plus /> {{ m.library.add }}</button>
     </section>
 
     <template v-else>
-      <h1 class="legend list-title">Tus canciones</h1>
+      <h1 class="legend list-title">{{ m.library.yourSongs }}</h1>
       <ul class="list" role="list">
         <li v-for="s in filtered" :key="s.id" class="row">
           <form v-if="renaming === s.id" class="rename" @submit.prevent="confirmRename(s)">
-            <input v-model="renameText" class="field" aria-label="Nuevo título" />
-            <button class="key small dark" type="submit">Hecho</button>
-            <button class="flat" type="button" @click="renaming = null">Cancelar</button>
+            <input v-model="renameText" class="field" :aria-label="m.library.newTitle" />
+            <button class="key small dark" type="submit">{{ m.common.done }}</button>
+            <button class="flat" type="button" @click="renaming = null">{{ m.common.cancel }}</button>
           </form>
           <template v-else>
             <button class="open" @click="open(s)">
@@ -167,23 +167,24 @@ function ago(ts: number) {
               <span class="text">
                 <span class="name">{{ s.title }}</span>
                 <span class="meta tnum">
-                  <span>{{ s.duration ? formatDuration(s.duration) : 'Sin abrir' }}</span>
-                  <span>{{ loopCounts[s.id] ?? 0 }} bucle{{ (loopCounts[s.id] ?? 0) === 1 ? '' : 's' }}</span>
+                  <span>{{ s.duration ? formatDuration(s.duration) : m.library.notOpened }}</span>
+                  <span>{{ m.library.loops(loopCounts[s.id] ?? 0) }}</span>
                   <span v-if="s.lastOpenedAt">{{ ago(s.lastOpenedAt) }}</span>
                 </span>
               </span>
             </button>
-            <button class="flat" title="Renombrar" aria-label="Renombrar" @click="startRename(s)"><Pencil /></button>
-            <button class="flat danger" title="Eliminar" aria-label="Eliminar" @click="remove(s)"><Trash2 /></button>
+            <button class="flat" :title="m.common.rename" :aria-label="m.common.rename" @click="startRename(s)"><Pencil /></button>
+            <button class="flat danger" :title="m.common.delete" :aria-label="m.common.delete" @click="remove(s)"><Trash2 /></button>
           </template>
         </li>
-        <li v-if="!filtered.length" class="row none">Ninguna canción coincide con «{{ query }}».</li>
+        <li v-if="!filtered.length" class="row none">{{ m.library.noMatch(query) }}</li>
       </ul>
     </template>
 
-    <p class="foot">En el ordenador: Espacio reproduce, I y O marcan A y B, L repite, [ y ] cambian la velocidad.</p>
+    <p class="foot">{{ m.library.shortcutsHint }}</p>
+    <SiteFooter />
 
-    <div v-if="dragging" class="drop">Suelta para añadir</div>
+    <div v-if="dragging" class="drop">{{ m.library.drop }}</div>
   </div>
 </template>
 
@@ -201,6 +202,21 @@ function ago(ts: number) {
   align-items: center;
   justify-content: space-between;
   min-height: 60px;
+}
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.icon-link {
+  width: 40px;
+  justify-content: center;
+  padding: 0;
+}
+@media (max-width: 440px) {
+  .add-label {
+    display: none;
+  }
 }
 .brand {
   font-size: 24px;

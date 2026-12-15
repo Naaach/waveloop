@@ -2,13 +2,14 @@
 import { computed } from 'vue'
 import { player, setTuning, tuningCents, TUNING_PRESETS } from '../stores/player'
 import RepeatButton from './RepeatButton.vue'
+import { m } from '../i18n'
 
 const cents = computed(() => tuningCents())
 const changed = computed(() => Math.abs(cents.value) >= 0.05)
 const centsLabel = computed(() => {
   const c = cents.value
-  if (!changed.value) return 'Afinación original'
-  return `${c > 0 ? '+' : '−'}${Math.abs(c).toFixed(1)} cents respecto al original`
+  if (!changed.value) return m.value.tuning.original
+  return m.value.tuning.cents(`${c > 0 ? '+' : '−'}${Math.abs(c).toFixed(1)}`)
 })
 function read(e: Event) {
   const v = parseFloat((e.target as HTMLInputElement).value.replace(',', '.'))
@@ -28,36 +29,36 @@ const to = (v: number) => setTuning(player.tuningFrom, v)
 <template>
   <section class="plate" aria-labelledby="tune-h">
     <div class="plate-head">
-      <h2 id="tune-h" class="legend">Afinación</h2>
-      <span class="legend-note">Opcional, no cambia el tempo</span>
+      <h2 id="tune-h" class="legend">{{ m.tuning.title }}</h2>
+      <span class="legend-note">{{ m.tuning.note }}</span>
     </div>
 
     <div class="pair">
       <label class="hz">
-        <span class="lbl">La de la grabación</span>
+        <span class="lbl">{{ m.tuning.recording }}</span>
         <span class="inp"><input class="field tnum" inputmode="decimal" :value="player.tuningFrom.toFixed(1)" @change="setFrom" /><span>Hz</span></span>
       </label>
       <label class="hz">
-        <span class="lbl">Escuchar en</span>
+        <span class="lbl">{{ m.tuning.listenAt }}</span>
         <span class="inp"><input class="field tnum" inputmode="decimal" :value="player.tuningTo.toFixed(1)" @change="setTo" /><span>Hz</span></span>
       </label>
     </div>
 
     <div class="row">
-      <div class="keyrow presets" role="group" aria-label="Afinaciones habituales">
+      <div class="keyrow presets" role="group" :aria-label="m.tuning.presets">
         <button v-for="p in TUNING_PRESETS" :key="p" class="key tnum" :class="{ down: Math.abs(player.tuningTo - p) < 0.05 }" :aria-pressed="Math.abs(player.tuningTo - p) < 0.05" @click="to(p)">{{ p }}</button>
       </div>
       <div class="fine">
-        <RepeatButton class="tnum" aria-label="Bajar 1 Hz" @step="to(player.tuningTo - 1)">−1</RepeatButton>
-        <RepeatButton class="tnum" aria-label="Bajar 0,1 Hz" @step="to(player.tuningTo - 0.1)">−0,1</RepeatButton>
-        <RepeatButton class="tnum" aria-label="Subir 0,1 Hz" @step="to(player.tuningTo + 0.1)">+0,1</RepeatButton>
-        <RepeatButton class="tnum" aria-label="Subir 1 Hz" @step="to(player.tuningTo + 1)">+1</RepeatButton>
+        <RepeatButton class="tnum" :aria-label="m.tuning.down('1')" @step="to(player.tuningTo - 1)">−1</RepeatButton>
+        <RepeatButton class="tnum" :aria-label="m.tuning.down('0.1')" @step="to(player.tuningTo - 0.1)">−0,1</RepeatButton>
+        <RepeatButton class="tnum" :aria-label="m.tuning.up('0.1')" @step="to(player.tuningTo + 0.1)">+0,1</RepeatButton>
+        <RepeatButton class="tnum" :aria-label="m.tuning.up('1')" @step="to(player.tuningTo + 1)">+1</RepeatButton>
       </div>
     </div>
 
     <div class="foot">
       <span class="cents tnum" :class="{ changed }">{{ centsLabel }}</span>
-      <button class="flat" :disabled="!changed" @click="to(player.tuningFrom)">Volver a la original</button>
+      <button class="flat" :disabled="!changed" @click="to(player.tuningFrom)">{{ m.tuning.backToOriginal }}</button>
     </div>
   </section>
 </template>

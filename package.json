@@ -1,7 +1,7 @@
 {
   "name": "waveloop",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "description": "Reproductor A/B para practicar música: bucles exactos, velocidad sin cambiar el tono y afinación de referencia.",
   "scripts": {

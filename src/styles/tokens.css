@@ -64,8 +64,9 @@
   --font: 'Archivo Variable', system-ui, sans-serif;
 }
 
+/* Tema oscuro: automático (según el sistema) o forzado desde Ajustes */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme='light']) {
     color-scheme: dark;
     --page: #171718;
     --shell: #222224;
@@ -95,9 +96,42 @@
   }
 }
 
+:root[data-theme='dark'] {
+    color-scheme: dark;
+    --page: #171718;
+    --shell: #222224;
+    --shell-edge: #2f2f32;
+    --shell-light: rgba(255, 255, 255, 0.05);
+    --plate-line: #2e2e31;
+    --groove: #333336;
+
+    --ink: #ececea;
+    --ink-2: #a2a29f;
+    --ink-3: #6c6c6a;
+
+    --window: #121213;
+    --window-2: #1b1b1c;
+
+    --key-top: #3a3a3d;
+    --key-bottom: #2c2c2f;
+    --key-edge: #19191b;
+    --key-depth: #0f0f10;
+    --key-ink: #e6e6e3;
+    --key-down-top: #242426;
+    --key-down-bottom: #2c2c2f;
+
+    --reel-well: #2d2d30;
+    --tape: #0d0d0e;
+    --tape-sheen: #39393c;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  :root {
+  :root:not([data-motion='full']) {
     --t-fast: 0ms;
     --t-base: 0ms;
   }
+}
+:root[data-motion='reduce'] {
+  --t-fast: 0ms;
+  --t-base: 0ms;
 }

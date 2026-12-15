@@ -2,6 +2,7 @@
 import { computed, nextTick, ref } from 'vue'
 import { player, setRatePct, SPEED_STEPS } from '../stores/player'
 import RepeatButton from './RepeatButton.vue'
+import { m } from '../i18n'
 
 const pct = computed(() => Math.round(player.rate * 100))
 const editing = ref(false)
@@ -24,25 +25,25 @@ function commit() {
 <template>
   <section class="plate speed" aria-labelledby="speed-h">
     <div class="plate-head">
-      <h2 id="speed-h" class="legend">Velocidad</h2>
-      <span class="legend-note">El tono no cambia</span>
+      <h2 id="speed-h" class="legend">{{ m.speed.title }}</h2>
+      <span class="legend-note">{{ m.speed.note }}</span>
     </div>
 
     <div class="value">
-      <input v-if="editing" ref="input" v-model="draft" class="field big" inputmode="numeric" aria-label="Velocidad en %" @keydown.enter="commit" @keydown.esc="editing = false" @blur="commit" />
-      <button v-else class="pct tnum" title="Toca para escribir" @click="startEdit">{{ pct }}<span>%</span></button>
+      <input v-if="editing" ref="input" v-model="draft" class="field big" inputmode="numeric" :aria-label="m.speed.aria" @keydown.enter="commit" @keydown.esc="editing = false" @blur="commit" />
+      <button v-else class="pct tnum" :title="m.speed.typeHint" @click="startEdit">{{ pct }}<span>%</span></button>
     </div>
 
-    <div class="keyrow" role="group" aria-label="Velocidades rápidas">
+    <div class="keyrow" role="group" :aria-label="m.speed.quick">
       <button v-for="s in SPEED_STEPS" :key="s" class="key tnum" :class="{ down: pct === s }" :aria-pressed="pct === s" @click="setRatePct(s)">{{ s }}</button>
     </div>
 
     <div class="fine">
-      <RepeatButton class="tnum" title="−5 % (Shift+[)" aria-label="Bajar 5 %" @step="setRatePct(pct - 5)">−5</RepeatButton>
-      <RepeatButton class="tnum" title="−1 % ([)" aria-label="Bajar 1 %" @step="setRatePct(pct - 1)">−1</RepeatButton>
-      <input type="range" min="25" max="150" step="1" :value="pct" aria-label="Velocidad" @input="setRatePct(+($event.target as HTMLInputElement).value)" />
-      <RepeatButton class="tnum" title="+1 % (])" aria-label="Subir 1 %" @step="setRatePct(pct + 1)">+1</RepeatButton>
-      <RepeatButton class="tnum" title="+5 % (Shift+])" aria-label="Subir 5 %" @step="setRatePct(pct + 5)">+5</RepeatButton>
+      <RepeatButton class="tnum" :title="`−5 % (Shift+↓)`" :aria-label="m.speed.down(5)" @step="setRatePct(pct - 5)">−5</RepeatButton>
+      <RepeatButton class="tnum" :title="`−1 % (↓)`" :aria-label="m.speed.down(1)" @step="setRatePct(pct - 1)">−1</RepeatButton>
+      <input type="range" min="25" max="150" step="1" :value="pct" :aria-label="m.speed.slider" @input="setRatePct(+($event.target as HTMLInputElement).value)" />
+      <RepeatButton class="tnum" :title="`+1 % (↑)`" :aria-label="m.speed.up(1)" @step="setRatePct(pct + 1)">+1</RepeatButton>
+      <RepeatButton class="tnum" :title="`+5 % (Shift+↑)`" :aria-label="m.speed.up(5)" @step="setRatePct(pct + 5)">+5</RepeatButton>
     </div>
   </section>
 </template>

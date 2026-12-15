@@ -2,7 +2,7 @@
 
 > Reproductor A/B para practicar música: bucles precisos al milisegundo, bajada de velocidad progresiva sin perder el tono, cambio opcional de afinación de referencia (440 Hz → 432, 442…) y una forma de onda con zoom fluido. PWA instalable, offline, mismo código en todas las plataformas.
 
-Versión del documento: 1.6 · 2026-12-15
+Versión del documento: 1.7 · 2026-12-15
 
 ---
 
@@ -499,6 +499,14 @@ Tokens en `src/styles/tokens.css`.
 - La onda tiene descripción textual (`aria-describedby`: posición, A, B) y los marcadores se pueden mover por teclado.
 
 ---
+
+### 7.6 Idiomas, ajustes, atajos y aviso legal (implementado)
+
+- **Idiomas: español e inglés, obligatorios.** Todos los textos viven en `src/i18n/es.ts` (referencia) y `src/i18n/en.ts`, tipado contra el español: si falta una clave en inglés, no compila. La primera vez se elige según el idioma del navegador (español si alguno de sus idiomas es `es*`, si no, inglés). El selector **ES / EN** está en la cabecera de la biblioteca, en el pie de todas las páginas y en Ajustes; la elección se guarda. `<html lang>` y el título de la pestaña siguen al idioma.
+- **Pie de página** en todas las pantallas: Ajustes, Atajos de teclado, Aviso legal y privacidad, «Tus canciones no salen de este dispositivo» y «Hecho por nachodiaz.es» (enlace).
+- **Ajustes** (`/ajustes`): idioma; tema (automático, claro u oscuro); menos movimiento; bucles precalculados; salto de atrás/adelante (2, 5 o 10 s); seguir el cabezal y evitar clics por defecto; almacenamiento (uso, protección frente a borrados con `storage.persist()`, copia de todos los bucles y borrar todo); versión y búsqueda de actualizaciones. Se guardan en `localStorage` del navegador.
+- **Atajos** (`/atajos`, también con la tecla `?`): tablas con las teclas dibujadas como las del aparato, más gestos de ratón y táctiles. Los símbolos se leen por carácter (`e.key`), así que funcionan igual en teclado español y estadounidense; la velocidad también va con ↑/↓.
+- **Aviso legal y privacidad** (`/legal`): las canciones no salen del dispositivo, qué se guarda y cómo borrarlo, sin cuentas, analítica ni cookies de seguimiento, alojamiento en Cloudflare Pages, archivos exportados, derechos de autor y condiciones. Los datos del titular están en `src/legal.ts`: solo se muestran los que estén rellenos (nombre, NIF, domicilio, correo).
 
 ## 8. Datos y persistencia
 

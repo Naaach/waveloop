@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { Play, Square } from 'lucide-vue-next'
 import { player, training, setTrainingOption, startTraining, stopTraining } from '../stores/player'
+import { m } from '../i18n'
 
 const pct = computed(() => Math.round(player.rate * 100))
 const start = computed(() => Math.min(training.startPct, training.targetPct))
@@ -21,13 +22,14 @@ const progress = computed(() => {
 const canStart = computed(() => player.status === 'ready' && player.b - player.a >= 0.05)
 
 const status = computed(() => {
-  if (training.finished) return `Conseguido: ${pct.value} %.`
-  if (!training.active) return `Empieza al ${start.value} % y llega al ${training.targetPct} % en ${ladder.value.length - 1} subida${ladder.value.length - 1 === 1 ? '' : 's'}.`
-  if (!player.playing) return 'En pausa. Dale a Play para seguir.'
+  const T = m.value.training
+  if (training.finished) return T.done(pct.value)
+  if (!training.active) return T.plan(start.value, training.targetPct, ladder.value.length - 1)
+  if (!player.playing) return T.paused
   const left = training.every - training.reps
   return pct.value >= training.targetPct
-    ? `Ya estás al ${pct.value} %.`
-    : `Repetición ${training.reps + 1} de ${training.every} al ${pct.value} %. ${left === 1 ? 'En la siguiente' : `Dentro de ${left}`} pasa al ${Math.min(pct.value + training.stepPct, training.targetPct)} %.`
+    ? T.atTarget(pct.value)
+    : T.progress(training.reps + 1, training.every, pct.value, left, Math.min(pct.value + training.stepPct, training.targetPct))
 })
 
 function onNum(key: 'startPct' | 'stepPct' | 'every' | 'targetPct', e: Event) {
@@ -38,20 +40,20 @@ function onNum(key: 'startPct' | 'stepPct' | 'every' | 'targetPct', e: Event) {
 <template>
   <section class="plate" aria-labelledby="train-h">
     <div class="plate-head">
-      <h2 id="train-h" class="legend">Entrenar</h2>
-      <span class="legend-note">Sube la velocidad sola mientras repites el bucle</span>
+      <h2 id="train-h" class="legend">{{ m.training.title }}</h2>
+      <span class="legend-note">{{ m.training.note }}</span>
     </div>
 
     <p class="plan">
-      Empezar al
-      <input class="field num tnum" type="number" inputmode="numeric" min="25" max="150" :value="training.startPct" :disabled="training.active" aria-label="Velocidad inicial en %" @change="onNum('startPct', $event)" />
-      %, subir
-      <input class="field num tnum" type="number" inputmode="numeric" min="1" max="50" :value="training.stepPct" :disabled="training.active" aria-label="Subida en %" @change="onNum('stepPct', $event)" />
-      % cada
-      <input class="field num tnum" type="number" inputmode="numeric" min="1" max="50" :value="training.every" :disabled="training.active" aria-label="Repeticiones entre subidas" @change="onNum('every', $event)" />
-      {{ training.every === 1 ? 'repetición' : 'repeticiones' }} hasta el
-      <input class="field num tnum" type="number" inputmode="numeric" min="25" max="150" :value="training.targetPct" :disabled="training.active" aria-label="Velocidad objetivo en %" @change="onNum('targetPct', $event)" />
-      %.
+      {{ m.training.startAt }}
+      <input class="field num tnum" type="number" inputmode="numeric" min="25" max="150" :value="training.startPct" :disabled="training.active" :aria-label="m.training.startAria" @change="onNum('startPct', $event)" />
+      {{ m.training.rise }}
+      <input class="field num tnum" type="number" inputmode="numeric" min="1" max="50" :value="training.stepPct" :disabled="training.active" :aria-label="m.training.stepAria" @change="onNum('stepPct', $event)" />
+      {{ m.training.every }}
+      <input class="field num tnum" type="number" inputmode="numeric" min="1" max="50" :value="training.every" :disabled="training.active" :aria-label="m.training.everyAria" @change="onNum('every', $event)" />
+      {{ m.training.reps(training.every) }} {{ m.training.until }}
+      <input class="field num tnum" type="number" inputmode="numeric" min="25" max="150" :value="training.targetPct" :disabled="training.active" :aria-label="m.training.targetAria" @change="onNum('targetPct', $event)" />
+      {{ m.training.end }}
     </p>
 
     <!-- Escalones del plan: los superados quedan rellenos -->
@@ -62,10 +64,10 @@ function onNum(key: 'startPct' | 'stepPct' | 'every' | 'targetPct', e: Event) {
 
     <div class="foot">
       <p class="status" aria-live="polite">{{ status }}</p>
-      <button v-if="!training.active" class="key dark" :disabled="!canStart" @click="startTraining"><Play class="fill" /> Empezar</button>
-      <button v-else class="key down" @click="stopTraining"><Square /> Parar</button>
+      <button v-if="!training.active" class="key dark" :disabled="!canStart" @click="startTraining"><Play class="fill" /> {{ m.training.start }}</button>
+      <button v-else class="key down" @click="stopTraining"><Square /> {{ m.training.stop }}</button>
     </div>
-    <p v-if="!training.active" class="note">Usa el bucle activo y empieza desde A. Puedes seguir moviendo A y B mientras entrenas.</p>
+    <p v-if="!training.active" class="note">{{ m.training.hint }}</p>
   </section>
 </template>
 

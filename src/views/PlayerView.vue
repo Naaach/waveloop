@@ -11,6 +11,8 @@ import LoopPanel from '../components/LoopPanel.vue'
 import SpeedPanel from '../components/SpeedPanel.vue'
 import TuningPanel from '../components/TuningPanel.vue'
 import TrainingPanel from '../components/TrainingPanel.vue'
+import SiteFooter from '../components/SiteFooter.vue'
+import { m } from '../i18n'
 
 const props = defineProps<{ id: string }>()
 const router = useRouter()
@@ -27,12 +29,12 @@ usePlayerShortcuts()
 <template>
   <div class="player">
     <header class="top">
-      <button class="flat back" aria-label="Volver a tus canciones" @click="router.push('/')"><ChevronLeft /> Canciones</button>
+      <button class="flat back" :aria-label="m.player.backToSongs" @click="router.push('/')"><ChevronLeft /> {{ m.player.songs }}</button>
     </header>
 
     <div v-if="player.status === 'error'" class="plate error">
-      <p>{{ player.error }}</p>
-      <button class="key" @click="router.push('/')">Volver a tus canciones</button>
+      <p>{{ player.error === 'notFound' ? m.player.notFound : m.player.decodeError }}</p>
+      <button class="key" @click="router.push('/')">{{ m.player.backToSongs }}</button>
     </div>
 
     <template v-else>
@@ -42,7 +44,7 @@ usePlayerShortcuts()
           <span class="brand">WaveLoop</span>
           <h1 class="title" :title="player.song?.title">{{ player.song?.title ?? '' }}</h1>
         </div>
-        <div v-if="player.suspended" class="banner" role="button" @click="engine.resume()">El sistema ha pausado el audio. Toca aquí para reanudarlo.</div>
+        <div v-if="player.suspended" class="banner" role="button" @click="engine.resume()">{{ m.player.suspended }}</div>
         <WaveformView />
         <div class="grip" aria-hidden="true" />
         <TransportBar />
@@ -54,6 +56,7 @@ usePlayerShortcuts()
         <TrainingPanel class="p-train" />
         <TuningPanel class="p-tune" />
       </div>
+      <SiteFooter />
     </template>
   </div>
 </template>

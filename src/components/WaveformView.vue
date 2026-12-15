@@ -6,6 +6,8 @@ import { rangeMinMax, OVERVIEW_BINS } from '../waveform/peaks'
 import { STEPS, stepIndexFor, minorDivisions, decimalsFor, ticksIn, smoothstep } from '../waveform/ruler'
 import { formatTime } from '../waveform/format'
 import { toast } from '../stores/ui'
+import { reduceMotion } from '../stores/settings'
+import { m } from '../i18n'
 import { ZoomIn, ZoomOut, Scan, Maximize2, Crosshair } from 'lucide-vue-next'
 
 const RULER_H = 24
@@ -31,7 +33,6 @@ let lastTs = 0
 let dirty = true
 let lastInteraction = 0
 let hoverX: number | null = null
-const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
 
 // ---------- Colores desde los tokens CSS ----------
 function readColors() {
@@ -495,13 +496,13 @@ function frame(ts: number) {
       const pps = viewport.current.pps
       const desired = player.position - (W * FOLLOW_FRAC) / pps
       let off = viewport.current.start - desired
-      off *= reducedMotion.matches ? 0 : Math.exp(-dt / FOLLOW_TAU)
+      off *= reduceMotion() ? 0 : Math.exp(-dt / FOLLOW_TAU)
       if (Math.abs(off) * pps < 0.25) off = 0
       viewport.lockStart(desired + off)
       dirty = true
     }
   }
-  if (viewport.tick(dt, reducedMotion.matches ? 0 : viewport.tau)) dirty = true
+  if (viewport.tick(dt, reduceMotion() ? 0 : viewport.tau)) dirty = true
   if (dirty) {
     dirty = false
     draw()
@@ -686,7 +687,7 @@ function onUp(e: PointerEvent) {
         lastTap = { t: 0, x: 0 }
       } else {
         const t = viewport.pxToTime(x)
-        if (player.loopEnabled && t >= player.b) toast('Has saltado después de B: Repetir A–B se ha desactivado.')
+        if (player.loopEnabled && t >= player.b) toast(m.value.wave.jumpedAfterB)
         seek(t)
         lastTap = { t: now, x }
       }
@@ -819,6 +820,7 @@ onMounted(() => {
   octx = ov.value!.getContext('2d')
   readColors()
   scheme.addEventListener('change', readColors)
+  window.addEventListener('waveloop:theme', readColors)
   ro = new ResizeObserver(resize)
   ro.observe(box.value!)
   ro.observe(ovBox.value!)
@@ -830,6 +832,7 @@ onBeforeUnmount(() => {
   cancelAnimationFrame(raf)
   ro?.disconnect()
   scheme.removeEventListener('change', readColors)
+  window.removeEventListener('waveloop:theme', readColors)
   cv.value?.removeEventListener('wheel', onWheel)
 })
 watch(
@@ -848,7 +851,7 @@ watch(
 </script>
 
 <template>
-  <section class="wave" aria-label="Forma de onda">
+  <section class="wave" :aria-label="m.wave.label">
     <div class="window">
       <div ref="ovBox" class="overview">
         <canvas ref="ov" @pointerdown="onOvDown" @pointermove="onOvMove" @pointerup="onOvUp" @pointercancel="onOvUp" aria-hidden="true" />
@@ -857,7 +860,7 @@ watch(
         <canvas
           ref="cv"
           role="img"
-          :aria-label="`Onda. A ${formatTime(player.a)}, B ${formatTime(player.b)}, posición ${formatTime(player.position)}`"
+          :aria-label="m.wave.aria(formatTime(player.a), formatTime(player.b), formatTime(player.position))"
           @pointerdown="onDown"
           @pointermove="onMove"
           @pointerup="onUp"
@@ -870,18 +873,18 @@ watch(
         <button v-if="offB" class="edge" :class="[offB, { stacked: offA === offB }]" @click="bringMarker('b')">
           <span v-if="offB === 'left'">‹</span> B <span v-if="offB === 'right'">›</span>
         </button>
-        <div v-if="player.status === 'loading'" class="loading">Cargando la canción…</div>
+        <div v-if="player.status === 'loading'" class="loading">{{ m.wave.loading }}</div>
       </div>
     </div>
     <div class="toolbar">
       <div class="group">
-        <button class="flat" title="Alejar (−)" aria-label="Alejar" @click="zoomBy(0.5)"><ZoomOut /></button>
-        <button class="flat" title="Acercar (+)" aria-label="Acercar" @click="zoomBy(2)"><ZoomIn /></button>
-        <button class="flat" :disabled="loopTooSmall" title="Encuadrar A–B (Z)" @click="zoomLoop"><Scan /> A–B</button>
-        <button class="flat" title="Ver toda la canción (Shift+Z)" @click="zoomAll"><Maximize2 /> Toda</button>
+        <button class="flat" :title="`${m.wave.zoomOut} (−)`" :aria-label="m.wave.zoomOut" @click="zoomBy(0.5)"><ZoomOut /></button>
+        <button class="flat" :title="`${m.wave.zoomIn} (+)`" :aria-label="m.wave.zoomIn" @click="zoomBy(2)"><ZoomIn /></button>
+        <button class="flat" :disabled="loopTooSmall" :title="m.wave.fitLoopTitle" @click="zoomLoop"><Scan /> {{ m.wave.fitLoop }}</button>
+        <button class="flat" :title="m.wave.fitAllTitle" @click="zoomAll"><Maximize2 /> {{ m.wave.fitAll }}</button>
       </div>
-      <button class="key small" :class="{ down: player.follow }" :aria-pressed="player.follow" title="La vista sigue al cabezal" @click="player.follow = !player.follow">
-        <Crosshair /> Seguir
+      <button class="key small" :class="{ down: player.follow }" :aria-pressed="player.follow" :title="m.wave.followTitle" @click="player.follow = !player.follow">
+        <Crosshair /> {{ m.wave.follow }}
       </button>
     </div>
   </section>

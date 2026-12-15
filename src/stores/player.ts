@@ -7,6 +7,8 @@ import * as store from '../data/db'
 import type { Loop, SongMeta, SongState } from '../data/db'
 import { buildLoopFile, parseLoopFile, safeFileName, shareOrDownload } from '../data/loopFile'
 import { toast } from './ui'
+import { settings } from './settings'
+import { t } from '../i18n'
 
 export const LOOP_COLORS = ['#0e8f86', '#c2571e', '#6a5acd', '#c43d7a', '#3d7cc4', '#8a8f1e']
 export const SPEED_STEPS = [100, 90, 80, 70, 60, 50]
@@ -15,7 +17,7 @@ export const TUNING_PRESETS = [432, 440, 442, 444]
 export const player = reactive({
   song: null as SongMeta | null,
   status: 'idle' as 'idle' | 'loading' | 'ready' | 'error',
-  error: '',
+  error: '' as '' | 'notFound' | 'decode',
   playing: false,
   suspended: false,
   position: 0,
@@ -50,7 +52,7 @@ engine.onChange(() => {
   player.loopEnabled = engine.loopEnabled
   if (!engine.loopEnabled && training.active) {
     stopTraining()
-    toast('Entrenamiento parado: se ha desactivado Repetir A–B.')
+    toast(t().training.stoppedLoopOff)
   }
 })
 
@@ -79,7 +81,7 @@ export async function openSong(id: string) {
   const blob = await store.getFile(id)
   if (!meta || !blob) {
     player.status = 'error'
-    player.error = 'No se encuentra la canción.'
+    player.error = 'notFound'
     return
   }
   player.song = meta
@@ -117,7 +119,7 @@ export async function openSong(id: string) {
     if (token !== openToken) return
     console.error(err)
     player.status = 'error'
-    player.error = 'No se ha podido leer el audio. Prueba con mp3, m4a o wav.'
+    player.error = 'decode'
   }
 }
 
@@ -126,8 +128,8 @@ function applyState(st: SongState | undefined, duration: number) {
   player.tuningFrom = st?.tuningFromHz ?? 440
   player.tuningTo = st?.tuningToHz ?? 440
   player.volume = st?.volume ?? 1
-  player.follow = st?.follow ?? true
-  player.snapZero = st?.snapZero ?? true
+  player.follow = st?.follow ?? settings.followByDefault
+  player.snapZero = st?.snapZero ?? settings.snapByDefault
   training.active = false
   training.finished = false
   training.reps = 0
@@ -234,7 +236,7 @@ export function setMarkerTime(which: 'a' | 'b', t: number) {
 export function setLoopEnabled(on: boolean) {
   if (!on && training.active) {
     stopTraining()
-    toast('Entrenamiento parado: necesita Repetir A–B activado.')
+    toast(t().training.stoppedNeedsLoop)
   }
   engine.setLoop(player.a, player.b, on)
   scheduleSave()
@@ -250,7 +252,7 @@ export async function newLoop(name?: string) {
   const loop: Loop = {
     id: store.uid(),
     songId: player.song.id,
-    name: name?.trim() || `Bucle ${n + 1}`,
+    name: name?.trim() || t().loops.defaultName(n + 1),
     a: player.a,
     b: player.b,
     color: 0,
@@ -277,7 +279,7 @@ export async function saveActiveLoop() {
   l.a = player.a
   l.b = player.b
   await store.putLoop({ ...l })
-  toast(`«${l.name}» guardado.`)
+  toast(t().loops.saved(l.name))
 }
 
 /** Vuelve a poner A y B como están guardados en el bucle activo. */
@@ -309,7 +311,7 @@ export function selectLoop(id: string) {
   }
   if (activeModified()) {
     const cur = player.loops.find((l) => l.id === player.activeLoopId)
-    if (cur && !confirm(`Has movido A/B de «${cur.name}» sin guardar. ¿Cambiar a «${loop.name}» y descartar esos cambios?`)) return
+    if (cur && !confirm(t().loops.discardConfirm(cur.name, loop.name))) return
   }
   activate(loop)
 }
@@ -354,7 +356,7 @@ export async function moveLoop(id: string, dir: -1 | 1) {
 export async function exportLoops() {
   if (!player.song) return
   if (!player.loops.length) {
-    toast('No hay bucles guardados en esta canción.')
+    toast(t().loops.noneToExport)
     return
   }
   const file = buildLoopFile(player.song, player.loops, player.rate, { fromHz: player.tuningFrom, toHz: player.tuningTo })
@@ -367,7 +369,7 @@ export async function importLoops(file: File) {
     const data = parseLoopFile(await file.text())
     const d = player.duration
     if (data.song.duration && Math.abs(data.song.duration - d) > 0.5)
-      toast('Ojo: estos bucles son de otra versión de la canción (la duración no coincide).')
+      toast(t().loops.otherVersion)
     const names = new Set(player.loops.map((l) => l.name))
     let added = 0, dropped = 0
     for (const l of data.loops) {
@@ -397,7 +399,7 @@ export async function importLoops(file: File) {
       player.loops.push(loop)
       added++
     }
-    toast(`${added} bucle${added === 1 ? '' : 's'} importado${added === 1 ? '' : 's'}${dropped ? ` · ${dropped} fuera de la canción` : ''}.`)
+    toast(t().loops.imported(added, dropped))
   } catch (e) {
     toast((e as Error).message)
   }
@@ -488,7 +490,7 @@ engine.onWrap(() => {
     if (pct >= training.targetPct) {
       training.active = false
       training.finished = true
-      toast(`Objetivo conseguido: ${pct} %. El bucle sigue sonando a esa velocidad.`)
+      toast(t().training.goal(pct))
     }
   } else {
     training.pendingPct = null
@@ -545,6 +547,15 @@ export async function flushState() {
 }
 
 watch(() => [player.follow, player.snapZero], scheduleSave)
+
+// Bucles precalculados (Ajustes › Reproducción)
+watch(
+  () => settings.prerender,
+  (on) => {
+    engine.prerender = on
+  },
+  { immediate: true },
+)
 
 if (typeof document !== 'undefined')
   document.addEventListener('visibilitychange', () => {

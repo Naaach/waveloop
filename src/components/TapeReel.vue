@@ -4,6 +4,7 @@
  * deprisa cuanto menos cinta tiene, como una de verdad a velocidad lineal constante.
  */
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { reduceMotion } from '../stores/settings'
 
 const props = defineProps<{ fill: number; spinning: boolean; rate: number }>()
 const HUB = 11
@@ -13,13 +14,12 @@ const hub = ref<SVGGElement>()
 let angle = 0
 let raf = 0
 let last = 0
-const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 
 function frame(ts: number) {
   raf = requestAnimationFrame(frame)
   const dt = last ? Math.min(ts - last, 64) / 1000 : 0
   last = ts
-  if (!props.spinning || reduced.matches) return
+  if (!props.spinning || reduceMotion()) return
   // Velocidad lineal de cinta ≈ 48 px/s a 100 %
   angle = (angle + ((48 * props.rate) / radius.value) * dt * (180 / Math.PI)) % 360
   hub.value?.setAttribute('transform', `rotate(${angle.toFixed(2)})`)
