@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { ChevronLeft } from 'lucide-vue-next'
 import { player, openSong, closeSong } from '../stores/player'
 import { engine } from '../engine/AudioEngine'
 import { usePlayerShortcuts } from '../composables/useShortcuts'
@@ -9,7 +10,6 @@ import TransportBar from '../components/TransportBar.vue'
 import LoopPanel from '../components/LoopPanel.vue'
 import SpeedPanel from '../components/SpeedPanel.vue'
 import TuningPanel from '../components/TuningPanel.vue'
-import Icon from '../components/Icon.vue'
 
 const props = defineProps<{ id: string }>()
 const router = useRouter()
@@ -26,29 +26,31 @@ usePlayerShortcuts()
 <template>
   <div class="player">
     <header class="top">
-      <button class="btn ghost" aria-label="Volver a la biblioteca" @click="router.push('/')"><Icon name="back" /></button>
-      <h1 class="title" :title="player.song?.title">{{ player.song?.title ?? '' }}</h1>
-      <span class="spacer" />
+      <button class="flat back" aria-label="Volver a tus canciones" @click="router.push('/')"><ChevronLeft /> Canciones</button>
     </header>
 
-    <div v-if="player.suspended" class="banner" role="button" @click="engine.resume()">El audio está en pausa por el sistema. Toca aquí para reanudarlo.</div>
-
-    <div v-if="player.status === 'error'" class="card error">
+    <div v-if="player.status === 'error'" class="plate error">
       <p>{{ player.error }}</p>
-      <button class="btn" @click="router.push('/')">Volver a la biblioteca</button>
+      <button class="key" @click="router.push('/')">Volver a tus canciones</button>
     </div>
 
     <template v-else>
-      <WaveformView />
-      <div class="grid">
-        <div class="col">
-          <TransportBar />
-          <LoopPanel />
+      <!-- La carcasa: ventana de la cinta, contador y teclas -->
+      <div class="shell">
+        <div class="shell-top">
+          <span class="brand">WaveLoop</span>
+          <h1 class="title" :title="player.song?.title">{{ player.song?.title ?? '' }}</h1>
         </div>
-        <div class="col">
-          <SpeedPanel />
-          <TuningPanel />
-        </div>
+        <div v-if="player.suspended" class="banner" role="button" @click="engine.resume()">El sistema ha pausado el audio. Toca aquí para reanudarlo.</div>
+        <WaveformView />
+        <div class="grip" aria-hidden="true" />
+        <TransportBar />
+      </div>
+
+      <div class="panels">
+        <SpeedPanel class="p-speed" />
+        <LoopPanel class="p-loop" />
+        <TuningPanel class="p-tune" />
       </div>
     </template>
   </div>
@@ -56,60 +58,100 @@ usePlayerShortcuts()
 
 <style scoped>
 .player {
-  max-width: 1200px;
+  max-width: 1180px;
   margin: 0 auto;
-  padding: max(8px, env(safe-area-inset-top)) 12px calc(24px + env(safe-area-inset-bottom));
+  padding: max(6px, env(safe-area-inset-top)) 12px calc(28px + env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
 }
 .top {
   display: flex;
   align-items: center;
-  gap: 6px;
-  min-height: 48px;
+  min-height: 44px;
+}
+.back {
+  margin-left: -6px;
+}
+.shell {
+  background: var(--shell);
+  border-radius: var(--r-shell);
+  padding: 16px 14px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  box-shadow: inset 0 1px 0 var(--shell-light), 0 0 0 1px var(--shell-edge), 0 18px 40px -24px rgba(0, 0, 0, 0.35);
+}
+.shell-top {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  padding: 0 6px;
+  min-width: 0;
+}
+/* Logotipo serigrafiado, ancho e inclinado como en los aparatos de los 80 */
+.brand {
+  font-size: 17px;
+  font-weight: 800;
+  font-style: italic;
+  font-variation-settings: 'wdth' 125;
+  letter-spacing: -0.01em;
+  flex: none;
 }
 .title {
   margin: 0;
-  font-size: 17px;
-  font-weight: 620;
+  font-size: 15px;
+  font-weight: 450;
+  color: var(--ink-2);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  flex: 1;
-  text-align: center;
+  min-width: 0;
 }
-.spacer {
-  width: 40px;
+.grip {
+  height: 6px;
+  margin: 0 30%;
+  border-radius: 3px;
+  background: repeating-linear-gradient(90deg, var(--shell-edge) 0 2px, transparent 2px 6px);
+  opacity: 0.9;
 }
 .banner {
   padding: 10px 14px;
   border-radius: 10px;
-  background: var(--accent-soft);
-  color: var(--accent);
+  background: var(--ink);
+  color: var(--page);
   font-size: 14px;
   cursor: pointer;
 }
 .error {
   text-align: center;
 }
-.grid {
+.panels {
   display: grid;
-  gap: 12px;
+  gap: 14px;
+  grid-template-areas: 'speed' 'loop' 'tune';
 }
-.col {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-width: 0;
+.p-speed {
+  grid-area: speed;
 }
-@media (min-width: 900px) {
+.p-loop {
+  grid-area: loop;
+}
+.p-tune {
+  grid-area: tune;
+}
+@media (min-width: 920px) {
   .player {
-    padding-left: 20px;
-    padding-right: 20px;
+    padding-left: 24px;
+    padding-right: 24px;
   }
-  .grid {
-    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  .shell {
+    padding: 20px 20px 24px;
+  }
+  .panels {
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+    grid-template-areas: 'loop speed' 'loop tune';
+    grid-template-rows: auto 1fr;
     align-items: start;
   }
 }

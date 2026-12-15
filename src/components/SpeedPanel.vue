@@ -4,7 +4,6 @@ import { player, setRatePct, SPEED_STEPS } from '../stores/player'
 import RepeatButton from './RepeatButton.vue'
 
 const pct = computed(() => Math.round(player.rate * 100))
-const fill = computed(() => `${((pct.value - 25) / (150 - 25)) * 100}%`)
 const editing = ref(false)
 const draft = ref('')
 const input = ref<HTMLInputElement>()
@@ -23,33 +22,27 @@ function commit() {
 </script>
 
 <template>
-  <section class="card" aria-label="Velocidad">
-    <h2 class="card-title">Velocidad <span class="hint">el tono no cambia</span></h2>
+  <section class="plate speed" aria-labelledby="speed-h">
+    <div class="plate-head">
+      <h2 id="speed-h" class="legend">Velocidad</h2>
+      <span class="legend-note">El tono no cambia</span>
+    </div>
 
     <div class="value">
       <input v-if="editing" ref="input" v-model="draft" class="field big" inputmode="numeric" aria-label="Velocidad en %" @keydown.enter="commit" @keydown.esc="editing = false" @blur="commit" />
       <button v-else class="pct tnum" title="Toca para escribir" @click="startEdit">{{ pct }}<span>%</span></button>
     </div>
 
-    <div class="chips steps" role="group" aria-label="Velocidades rápidas">
-      <button v-for="s in SPEED_STEPS" :key="s" class="chip" :class="{ on: pct === s }" @click="setRatePct(s)">{{ s }}</button>
+    <div class="keyrow" role="group" aria-label="Velocidades rápidas">
+      <button v-for="s in SPEED_STEPS" :key="s" class="key tnum" :class="{ down: pct === s }" :aria-pressed="pct === s" @click="setRatePct(s)">{{ s }}</button>
     </div>
 
     <div class="fine">
-      <RepeatButton class="tnum" title="−5 % (Shift+[)" @step="setRatePct(pct - 5)">−5</RepeatButton>
-      <RepeatButton class="tnum" title="−1 % ([)" @step="setRatePct(pct - 1)">−1</RepeatButton>
-      <input
-        type="range"
-        min="25"
-        max="150"
-        step="1"
-        :value="pct"
-        :style="{ '--fill': fill }"
-        aria-label="Velocidad"
-        @input="setRatePct(+($event.target as HTMLInputElement).value)"
-      />
-      <RepeatButton class="tnum" title="+1 % (])" @step="setRatePct(pct + 1)">+1</RepeatButton>
-      <RepeatButton class="tnum" title="+5 % (Shift+])" @step="setRatePct(pct + 5)">+5</RepeatButton>
+      <RepeatButton class="tnum" title="−5 % (Shift+[)" aria-label="Bajar 5 %" @step="setRatePct(pct - 5)">−5</RepeatButton>
+      <RepeatButton class="tnum" title="−1 % ([)" aria-label="Bajar 1 %" @step="setRatePct(pct - 1)">−1</RepeatButton>
+      <input type="range" min="25" max="150" step="1" :value="pct" aria-label="Velocidad" @input="setRatePct(+($event.target as HTMLInputElement).value)" />
+      <RepeatButton class="tnum" title="+1 % (])" aria-label="Subir 1 %" @step="setRatePct(pct + 1)">+1</RepeatButton>
+      <RepeatButton class="tnum" title="+5 % (Shift+])" aria-label="Subir 5 %" @step="setRatePct(pct + 5)">+5</RepeatButton>
     </div>
   </section>
 </template>
@@ -58,40 +51,41 @@ function commit() {
 .value {
   display: flex;
   justify-content: center;
-  margin-bottom: 12px;
+  margin: -4px 0 14px;
 }
 .pct {
   border: none;
   background: none;
-  font-size: 44px;
+  font-size: 54px;
   font-weight: 300;
+  font-variation-settings: 'wdth' 116;
   line-height: 1;
   letter-spacing: -0.02em;
-  padding: 2px 8px;
-  border-radius: 8px;
+  padding: 2px 10px;
+  border-radius: 10px;
 }
 .pct:hover {
-  background: var(--surface-2);
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
 }
 .pct span {
   font-size: 22px;
-  color: var(--text-2);
-  margin-left: 2px;
+  color: var(--ink-3);
+  margin-left: 4px;
+  font-weight: 450;
 }
 .big {
   font-size: 28px;
-  height: 48px;
-  width: 110px;
+  height: 56px;
+  width: 120px;
   text-align: center;
 }
-.steps {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 6px;
-  margin-bottom: 12px;
+.keyrow {
+  margin-bottom: 14px;
 }
-.steps .chip {
-  padding: 0;
+.keyrow .key {
+  --h: 44px;
+  font-size: 15px;
+  font-variation-settings: 'wdth' 108;
 }
 .fine {
   display: flex;
@@ -100,8 +94,9 @@ function commit() {
 }
 .fine input {
   flex: 1;
+  margin: 0 4px;
 }
-.fine .btn {
+.fine :deep(.key) {
   min-width: 40px;
 }
 </style>

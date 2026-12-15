@@ -6,11 +6,12 @@
 html,
 body {
   margin: 0;
-  background: var(--bg);
-  color: var(--text);
+  background: var(--page);
+  color: var(--ink);
   font-family: var(--font);
   font-size: 15px;
-  line-height: 1.4;
+  line-height: 1.45;
+  font-variation-settings: 'wdth' 100;
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
 }
@@ -19,8 +20,7 @@ body {
   overscroll-behavior-y: none;
 }
 button,
-input,
-select {
+input {
   font: inherit;
   color: inherit;
 }
@@ -28,196 +28,223 @@ button {
   cursor: pointer;
 }
 :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--ink);
   outline-offset: 2px;
 }
 .tnum {
   font-variant-numeric: tabular-nums;
 }
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
+svg.lucide {
+  flex: none;
+}
+
+/* Rótulo serigrafiado: ancho expandido, minúsculas */
+.legend {
+  margin: 0;
   white-space: nowrap;
-}
-
-/* Tarjetas / secciones */
-.card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--r-card);
-  padding: 16px;
-}
-.card-title {
-  margin: 0 0 12px;
-  font-size: 11px;
+  font-size: 15px;
   font-weight: 650;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--text-2);
-  display: flex;
-  align-items: center;
-  gap: 8px;
+  font-variation-settings: 'wdth' 118;
+  letter-spacing: 0.005em;
 }
-.card-title .hint {
-  text-transform: none;
-  letter-spacing: 0;
+.legend-note {
+  font-size: 13px;
+  color: var(--ink-3);
   font-weight: 450;
-  color: var(--text-3);
+  font-variation-settings: 'wdth' 100;
 }
 
-/* Botones */
-.btn {
+/* Placa: zona de mandos secundarios, sin sombra, con línea fina */
+.plate {
+  border: 1px solid var(--plate-line);
+  border-radius: var(--r-plate);
+  padding: 18px;
+}
+.plate-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+/* ---------- Tecla mecánica ---------- */
+.key {
+  --h: 40px;
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 40px;
-  min-width: 40px;
+  height: var(--h);
+  min-width: var(--h);
   padding: 0 12px;
-  border-radius: var(--r-ctl);
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--text);
+  border: 1px solid var(--key-edge);
+  border-radius: var(--r-key);
+  background: linear-gradient(var(--key-top), var(--key-bottom));
+  color: var(--key-ink);
+  box-shadow: 0 3px 0 var(--key-depth), inset 0 1px 0 var(--shell-light);
+  transform: translateY(0);
+  transition: transform var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease), background var(--t-fast) var(--ease);
   font-size: 14px;
-  font-weight: 520;
-  transition: background var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease),
-    transform var(--t-fast) var(--ease);
+  font-weight: 560;
   user-select: none;
   touch-action: manipulation;
+  margin-bottom: 3px;
 }
-.btn:hover {
-  border-color: var(--border-strong);
-  background: var(--surface-2);
+.key:active,
+.key.down {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--key-depth), inset 0 1px 2px rgba(0, 0, 0, 0.12);
+  background: linear-gradient(var(--key-down-top), var(--key-down-bottom));
 }
-.btn:active {
-  transform: scale(0.97);
-}
-.btn:disabled {
+.key:disabled {
   opacity: 0.45;
   pointer-events: none;
 }
-.btn.ghost {
-  border-color: transparent;
-  background: transparent;
-}
-.btn.ghost:hover {
-  background: var(--surface-2);
-}
-.btn.primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--accent-contrast);
-}
-.btn.primary:hover {
-  background: var(--accent-strong);
-}
-.btn.on {
-  background: var(--accent-soft);
-  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
-  color: var(--accent);
-}
-.btn.small {
-  min-height: 32px;
-  min-width: 32px;
-  padding: 0 8px;
+.key.small {
+  --h: 34px;
+  padding: 0 9px;
   font-size: 13px;
 }
-.btn.danger {
-  color: var(--danger);
+.key.icon-only {
+  padding: 0;
 }
-.icon {
-  width: 20px;
-  height: 20px;
-  flex: none;
+.key .lucide {
+  width: 18px;
+  height: 18px;
 }
 
-/* Campos */
+/* Botón plano (acciones secundarias) */
+.flat {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink-2);
+  font-size: 14px;
+  font-weight: 520;
+  touch-action: manipulation;
+}
+.flat:hover {
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+  color: var(--ink);
+}
+.flat:disabled {
+  opacity: 0.4;
+  pointer-events: none;
+}
+.flat .lucide {
+  width: 17px;
+  height: 17px;
+}
+.flat.danger:hover {
+  color: var(--led);
+}
+
+/* Botón principal: tecla oscura */
+.key.dark {
+  --key-top: #2f2f31;
+  --key-bottom: #1f1f20;
+  --key-edge: #121213;
+  --key-depth: #0a0a0a;
+  --key-down-top: #1a1a1b;
+  --key-down-bottom: #232324;
+  color: #f2f2ef;
+}
+
+/* Fila de teclas pegadas (selector por pasos) */
+.keyrow {
+  display: flex;
+  gap: 0;
+}
+.keyrow .key {
+  border-radius: 0;
+  flex: 1;
+  margin-left: -1px;
+  padding: 0;
+}
+.keyrow .key:first-child {
+  border-radius: var(--r-key) 0 0 var(--r-key);
+  margin-left: 0;
+}
+.keyrow .key:last-child {
+  border-radius: 0 var(--r-key) var(--r-key) 0;
+}
+
+/* Campo */
 .field {
   height: 40px;
-  border-radius: var(--r-ctl);
-  border: 1px solid var(--border);
-  background: var(--surface-2);
+  border-radius: 8px;
+  border: 1px solid var(--plate-line);
+  background: color-mix(in srgb, var(--shell) 55%, var(--page));
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.07);
   padding: 0 10px;
   font-variant-numeric: tabular-nums;
   min-width: 0;
 }
 .field:focus {
   outline: none;
-  border-color: var(--accent);
+  border-color: var(--ink-2);
 }
 
-/* Deslizador */
+/* Deslizador tipo fader: ranura y mando estriado */
 input[type='range'] {
   -webkit-appearance: none;
   appearance: none;
   width: 100%;
-  height: 32px;
+  height: 36px;
   background: transparent;
   touch-action: pan-y;
+  margin: 0;
 }
 input[type='range']::-webkit-slider-runnable-track {
-  height: 4px;
-  border-radius: 2px;
-  background: linear-gradient(to right, var(--accent) var(--fill, 50%), var(--border-strong) var(--fill, 50%));
+  height: 6px;
+  border-radius: 3px;
+  background: var(--groove);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.18);
 }
 input[type='range']::-moz-range-track {
-  height: 4px;
-  border-radius: 2px;
-  background: var(--border-strong);
-}
-input[type='range']::-moz-range-progress {
-  height: 4px;
-  border-radius: 2px;
-  background: var(--accent);
+  height: 6px;
+  border-radius: 3px;
+  background: var(--groove);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.18);
 }
 input[type='range']::-webkit-slider-thumb {
   -webkit-appearance: none;
-  width: 24px;
-  height: 24px;
-  margin-top: -10px;
-  border-radius: 50%;
-  background: var(--surface);
-  border: 2px solid var(--accent);
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
-  transition: transform var(--t-fast) var(--ease);
-}
-input[type='range']:active::-webkit-slider-thumb {
-  transform: scale(1.15);
+  width: 18px;
+  height: 30px;
+  margin-top: -12px;
+  border-radius: 4px;
+  border: 1px solid var(--key-edge);
+  background: repeating-linear-gradient(to bottom, var(--key-top) 0 3px, var(--key-bottom) 3px 5px);
+  box-shadow: 0 2px 0 var(--key-depth);
 }
 input[type='range']::-moz-range-thumb {
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  background: var(--surface);
-  border: 2px solid var(--accent);
+  width: 16px;
+  height: 28px;
+  border-radius: 4px;
+  border: 1px solid var(--key-edge);
+  background: repeating-linear-gradient(to bottom, var(--key-top) 0 3px, var(--key-bottom) 3px 5px);
+  box-shadow: 0 2px 0 var(--key-depth);
 }
 
-/* Chips */
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.chip {
-  min-height: 36px;
-  padding: 0 12px;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  background: var(--surface);
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
   font-size: 14px;
-  font-weight: 560;
-  font-variant-numeric: tabular-nums;
-  transition: all var(--t-fast) var(--ease);
-  touch-action: manipulation;
+  color: var(--ink-2);
 }
-.chip:hover {
-  border-color: var(--border-strong);
-}
-.chip.on {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--accent-contrast);
+.check input {
+  accent-color: var(--ink);
+  width: 16px;
+  height: 16px;
+  margin: 0;
 }

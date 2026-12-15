@@ -5,7 +5,7 @@ import { listSongs, addSong, deleteSong, putSong, countLoopsBySong, type SongMet
 import { formatDuration } from '../waveform/format'
 import { engine } from '../engine/AudioEngine'
 import { toast } from '../stores/ui'
-import Icon from '../components/Icon.vue'
+import { Plus, CassetteTape, Pencil, Trash2, Search } from 'lucide-vue-next'
 
 const router = useRouter()
 const songs = ref<SongMeta[]>([])
@@ -131,108 +131,106 @@ function ago(ts: number) {
 <template>
   <div class="library">
     <header class="top">
-      <div class="brand">
-        <svg viewBox="0 0 32 32" class="logo" aria-hidden="true">
-          <rect width="32" height="32" rx="8" fill="var(--accent)" />
-          <path d="M6 16h2M10 11v10M14 7v18M18 12v8M22 9v14M26 16h0" stroke="var(--accent-contrast)" stroke-width="2.4" stroke-linecap="round" />
-        </svg>
-        <h1>WaveLoop</h1>
-      </div>
-      <button class="btn primary" @click="fileInput?.click()"><Icon name="plus" /> Importar</button>
+      <span class="brand">WaveLoop</span>
+      <button v-if="songs.length" class="key dark" @click="fileInput?.click()"><Plus /> Añadir canción</button>
       <input ref="fileInput" type="file" accept="audio/*,.mp3,.m4a,.wav,.flac,.ogg" multiple hidden @change="onPick" />
     </header>
 
-    <div v-if="songs.length > 4" class="search">
+    <label v-if="songs.length > 4" class="search">
+      <Search />
       <input v-model="query" class="field" type="search" placeholder="Buscar canción" aria-label="Buscar canción" />
-    </div>
+    </label>
 
-    <div v-if="importing.length" class="importing card">
-      <span class="spinner" aria-hidden="true" /> Guardando {{ importing[0] }}…
-    </div>
+    <div v-if="importing.length" class="importing"><span class="spinner" aria-hidden="true" /> Guardando {{ importing[0] }}…</div>
 
     <section v-if="!songs.length && !importing.length" class="empty">
-      <div class="empty-icon"><Icon name="music" /></div>
-      <h2>Añade una canción para empezar</h2>
-      <p>Se guarda en este dispositivo y funciona sin conexión. También puedes arrastrar archivos aquí.</p>
-      <button class="btn primary big" @click="fileInput?.click()"><Icon name="plus" /> Importar audio</button>
+      <div class="cassette" aria-hidden="true">
+        <span class="hole" /><span class="hole" />
+      </div>
+      <h1>Mete tu primera canción</h1>
+      <p>Elige un archivo de audio. Se guarda en este dispositivo y funciona sin conexión. También puedes arrastrarlo a esta ventana.</p>
+      <button class="key dark big" @click="fileInput?.click()"><Plus /> Añadir canción</button>
     </section>
 
-    <ul v-else class="list card" role="list">
-      <li v-for="s in filtered" :key="s.id" class="row">
-        <template v-if="renaming === s.id">
-          <form class="rename" @submit.prevent="confirmRename(s)">
+    <template v-else>
+      <h1 class="legend list-title">Tus canciones</h1>
+      <ul class="list" role="list">
+        <li v-for="s in filtered" :key="s.id" class="row">
+          <form v-if="renaming === s.id" class="rename" @submit.prevent="confirmRename(s)">
             <input v-model="renameText" class="field" aria-label="Nuevo título" />
-            <button class="btn primary small" type="submit">OK</button>
-            <button class="btn small ghost" type="button" @click="renaming = null">Cancelar</button>
+            <button class="key small dark" type="submit">Hecho</button>
+            <button class="flat" type="button" @click="renaming = null">Cancelar</button>
           </form>
-        </template>
-        <template v-else>
-          <button class="open" @click="open(s)">
-            <span class="name">{{ s.title }}</span>
-            <span class="meta tnum">
-              {{ s.duration ? formatDuration(s.duration) : '—' }} ·
-              {{ loopCounts[s.id] ?? 0 }} bucle{{ (loopCounts[s.id] ?? 0) === 1 ? '' : 's' }} · {{ ago(s.lastOpenedAt) }}
-            </span>
-          </button>
-          <button class="btn small ghost" title="Renombrar" aria-label="Renombrar" @click="startRename(s)"><Icon name="edit" /></button>
-          <button class="btn small ghost danger" title="Eliminar" aria-label="Eliminar" @click="remove(s)"><Icon name="trash" /></button>
-        </template>
-      </li>
-      <li v-if="!filtered.length" class="row none">Nada coincide con «{{ query }}».</li>
-    </ul>
+          <template v-else>
+            <button class="open" @click="open(s)">
+              <CassetteTape class="tape-icon" />
+              <span class="text">
+                <span class="name">{{ s.title }}</span>
+                <span class="meta tnum">
+                  <span>{{ s.duration ? formatDuration(s.duration) : 'Sin abrir' }}</span>
+                  <span>{{ loopCounts[s.id] ?? 0 }} bucle{{ (loopCounts[s.id] ?? 0) === 1 ? '' : 's' }}</span>
+                  <span v-if="s.lastOpenedAt">{{ ago(s.lastOpenedAt) }}</span>
+                </span>
+              </span>
+            </button>
+            <button class="flat" title="Renombrar" aria-label="Renombrar" @click="startRename(s)"><Pencil /></button>
+            <button class="flat danger" title="Eliminar" aria-label="Eliminar" @click="remove(s)"><Trash2 /></button>
+          </template>
+        </li>
+        <li v-if="!filtered.length" class="row none">Ninguna canción coincide con «{{ query }}».</li>
+      </ul>
+    </template>
 
-    <p class="foot">Atajos: Espacio reproducir · I / O marcar A / B · L bucle · [ ] velocidad · Z ver bucle</p>
+    <p class="foot">En el ordenador: Espacio reproduce, I y O marcan A y B, L repite, [ y ] cambian la velocidad.</p>
 
-    <div v-if="dragging" class="drop">Suelta para importar</div>
+    <div v-if="dragging" class="drop">Suelta para añadir</div>
   </div>
 </template>
 
 <style scoped>
 .library {
-  max-width: 760px;
+  max-width: 720px;
   margin: 0 auto;
-  padding: max(12px, env(safe-area-inset-top)) 16px calc(32px + env(safe-area-inset-bottom));
+  padding: max(14px, env(safe-area-inset-top)) 16px calc(32px + env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
 }
 .top {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 56px;
+  min-height: 60px;
 }
 .brand {
+  font-size: 24px;
+  font-weight: 800;
+  font-style: italic;
+  font-variation-settings: 'wdth' 125;
+  letter-spacing: -0.015em;
+}
+.search {
   display: flex;
   align-items: center;
-  gap: 10px;
-}
-.logo {
-  width: 30px;
-  height: 30px;
-}
-h1 {
-  margin: 0;
-  font-size: 22px;
-  font-weight: 680;
-  letter-spacing: -0.01em;
+  gap: 8px;
+  color: var(--ink-3);
 }
 .search .field {
-  width: 100%;
+  flex: 1;
 }
 .importing {
   display: flex;
   align-items: center;
   gap: 10px;
   font-size: 14px;
-  color: var(--text-2);
+  color: var(--ink-2);
 }
 .spinner {
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  border: 2px solid var(--border-strong);
-  border-top-color: var(--accent);
+  border: 2px solid var(--plate-line);
+  border-top-color: var(--ink);
   animation: spin 0.8s linear infinite;
 }
 @keyframes spin {
@@ -242,101 +240,144 @@ h1 {
 }
 .empty {
   text-align: center;
-  padding: 56px 16px;
+  padding: 48px 12px 24px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
 }
-.empty-icon {
-  width: 64px;
-  height: 64px;
-  border-radius: 18px;
-  background: var(--accent-soft);
-  color: var(--accent);
-  display: grid;
-  place-items: center;
-  margin-bottom: 8px;
+/* Casete dibujado con CSS: dos agujeros de bobina en una ventana grafito */
+.cassette {
+  width: 168px;
+  height: 104px;
+  border-radius: 12px;
+  background: var(--shell);
+  box-shadow: inset 0 1px 0 var(--shell-light), 0 0 0 1px var(--shell-edge);
+  position: relative;
+  margin-bottom: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 40px;
 }
-.empty-icon .icon {
-  width: 30px;
-  height: 30px;
+.cassette::before {
+  content: '';
+  position: absolute;
+  inset: 26px 24px 30px;
+  border-radius: 8px;
+  background: var(--window);
 }
-.empty h2 {
+.cassette::after {
+  content: '';
+  position: absolute;
+  left: 44px;
+  right: 44px;
+  bottom: 0;
+  height: 18px;
+  border-radius: 6px 6px 0 0;
+  border: 1px solid var(--shell-edge);
+  border-bottom: none;
+}
+.hole {
+  position: relative;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--window-ink);
+  box-shadow: inset 0 0 0 8px var(--window-ink), inset 0 0 0 13px var(--window);
+  margin-top: -4px;
+}
+.empty h1 {
   margin: 0;
-  font-size: 19px;
+  font-size: 24px;
+  font-weight: 650;
+  font-variation-settings: 'wdth' 118;
 }
 .empty p {
-  margin: 0 0 12px;
-  color: var(--text-2);
-  max-width: 360px;
+  margin: 0 0 14px;
+  color: var(--ink-2);
+  max-width: 40ch;
 }
-.btn.big {
-  min-height: 48px;
-  padding: 0 22px;
+.key.big {
+  --h: 52px;
+  padding: 0 24px;
   font-size: 16px;
+}
+.list-title {
+  margin-top: 6px;
 }
 .list {
   list-style: none;
   margin: 0;
-  padding: 4px;
+  padding: 0;
+  border-top: 1px solid var(--plate-line);
 }
 .row {
   display: flex;
   align-items: center;
   gap: 2px;
-  padding: 2px 4px 2px 0;
-  border-radius: 10px;
-}
-.row + .row {
-  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--plate-line);
+  padding: 4px 0;
 }
 .row.none {
-  padding: 14px;
-  color: var(--text-3);
+  padding: 16px 4px;
+  color: var(--ink-3);
   font-size: 14px;
 }
 .open {
   flex: 1;
   min-width: 0;
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  padding: 12px;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 10px;
   border: none;
   background: none;
   border-radius: 10px;
   text-align: left;
 }
 .open:hover {
-  background: var(--surface-2);
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+}
+.tape-icon {
+  width: 26px;
+  height: 26px;
+  color: var(--ink-2);
+  stroke-width: 1.5;
+}
+.text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
 }
 .name {
   font-weight: 600;
+  font-size: 16px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 100%;
 }
 .meta {
+  display: flex;
+  gap: 12px;
   font-size: 13px;
-  color: var(--text-2);
+  color: var(--ink-3);
 }
 .rename {
   display: flex;
   gap: 6px;
   flex: 1;
-  padding: 8px;
+  padding: 8px 0;
+  align-items: center;
 }
 .rename .field {
   flex: 1;
 }
 .foot {
-  text-align: center;
-  font-size: 12px;
-  color: var(--text-3);
-  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--ink-3);
+  margin: 12px 0 0;
 }
 @media (pointer: coarse) {
   .foot {
@@ -346,15 +387,15 @@ h1 {
 .drop {
   position: fixed;
   inset: 12px;
-  border: 2px dashed var(--accent);
-  border-radius: 20px;
-  background: color-mix(in srgb, var(--bg) 80%, transparent);
+  border: 2px dashed var(--ink-2);
+  border-radius: 24px;
+  background: color-mix(in srgb, var(--page) 85%, transparent);
   backdrop-filter: blur(4px);
   display: grid;
   place-items: center;
-  font-size: 20px;
-  font-weight: 600;
-  color: var(--accent);
+  font-size: 22px;
+  font-weight: 650;
+  font-variation-settings: 'wdth' 118;
   pointer-events: none;
   z-index: 50;
 }

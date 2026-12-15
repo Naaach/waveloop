@@ -5,7 +5,7 @@ import { player, audioData, viewport, setMarkers, setA, setB, commitMarkers, see
 import { rangeMinMax, OVERVIEW_BINS } from '../waveform/peaks'
 import { STEPS, stepIndexFor, minorDivisions, decimalsFor, ticksIn, smoothstep } from '../waveform/ruler'
 import { formatTime } from '../waveform/format'
-import Icon from './Icon.vue'
+import { ZoomIn, ZoomOut, Scan, Maximize2, Crosshair } from 'lucide-vue-next'
 
 const RULER_H = 24
 const HANDLE_ZONE = 30 // franja inferior con las asas de A y B
@@ -38,18 +38,16 @@ function readColors() {
   colors = {
     wave: v('--wave'),
     played: v('--wave-played'),
-    accent: v('--accent'),
-    accentB: v('--accent-b'),
-    loop: v('--loop-tint'),
-    loopOn: v('--loop-tint-on'),
-    playhead: v('--playhead'),
-    rulerBg: v('--ruler-bg'),
-    grid: v('--grid'),
-    border: v('--border'),
-    text2: v('--text-2'),
-    text3: v('--text-3'),
-    surface: v('--surface'),
-    contrast: v('--accent-contrast'),
+    loop: v('--loop-band'),
+    loopOn: v('--loop-band-on'),
+    ink: v('--window-ink'),
+    ink2: v('--window-ink-2'),
+    ink3: v('--window-ink-3'),
+    win: v('--window'),
+    win2: v('--window-2'),
+    led: v('--led'),
+    grid: 'rgba(255,255,255,0.045)',
+    font: getComputedStyle(document.body).fontFamily,
   }
   ovCache = null
   dirty = true
@@ -151,24 +149,30 @@ let cachedKey = ''
 function drawRuler(c: CanvasRenderingContext2D) {
   const v = viewport.current
   const t0 = v.start, t1 = viewport.end
-  c.fillStyle = colors.rulerBg
+  c.fillStyle = colors.win2
   c.fillRect(0, 0, W, RULER_H)
-  c.fillStyle = colors.border
-  c.fillRect(0, RULER_H - 1, W, 1)
 
   const idx = stepIndexFor(v.pps)
   const major = STEPS[idx]
-  const finer = idx > 0 ? STEPS[idx - 1] : null
+  // Nivel fino: el mayor paso que divide exactamente al actual (5 → 1, 10 → 5, 60 → 30…)
+  let finer: number | null = null
+  for (let k = idx - 1; k >= 0; k--) {
+    const r = major / STEPS[k]
+    if (Math.abs(r - Math.round(r)) < 1e-6) {
+      finer = STEPS[k]
+      break
+    }
+  }
   const minor = major / minorDivisions(major)
   const minorA = smoothstep(4, 12, minor * v.pps)
   const finerA = finer ? smoothstep(62, 90, finer * v.pps) : 0
-  c.font = '500 11px ' + getComputedStyle(document.body).fontFamily
+  c.font = '500 11px ' + colors.font
   c.textBaseline = 'middle'
 
   // Marcas menores
   if (minorA > 0) {
     c.globalAlpha = minorA * 0.7
-    c.fillStyle = colors.text3
+    c.fillStyle = colors.ink3
     for (const t of ticksIn(t0, t1, minor)) c.fillRect(Math.round(tx(t)), RULER_H - 5, 1, 4)
   }
   // Nivel más fino, apareciendo con suavidad
@@ -178,10 +182,10 @@ function drawRuler(c: CanvasRenderingContext2D) {
       if (isMajor(t)) continue
       const x = Math.round(tx(t))
       c.globalAlpha = 0.4 + finerA * 0.6
-      c.fillStyle = colors.text3
+      c.fillStyle = colors.ink3
       c.fillRect(x, RULER_H - 5 - 4 * finerA, 1, 4 + 4 * finerA)
       c.globalAlpha = finerA
-      c.fillStyle = colors.text2
+      c.fillStyle = colors.ink2
       c.fillText(labelFor(t, finer), x + 4, 10)
     }
   }
@@ -189,9 +193,9 @@ function drawRuler(c: CanvasRenderingContext2D) {
   c.globalAlpha = 1
   for (const t of ticksIn(t0, t1, major)) {
     const x = Math.round(tx(t))
-    c.fillStyle = colors.text3
+    c.fillStyle = colors.ink3
     c.fillRect(x, RULER_H - 9, 1, 8)
-    c.fillStyle = colors.text2
+    c.fillStyle = colors.ink2
     c.fillText(labelFor(t, major), x + 4, 10)
     c.fillStyle = colors.grid
     c.fillRect(x, RULER_H, 1, waveBottom() - RULER_H)
@@ -199,15 +203,23 @@ function drawRuler(c: CanvasRenderingContext2D) {
   c.globalAlpha = 1
 }
 
-function drawHandle(c: CanvasRenderingContext2D, x: number, label: string, color: string) {
-  const w = 24, h = 20
+function drawHandle(c: CanvasRenderingContext2D, x: number, label: string, solid: boolean) {
+  const w = 22, h = 20
   const y = H - HANDLE_ZONE + (HANDLE_ZONE - h) / 2
-  c.fillStyle = color
   c.beginPath()
-  c.roundRect(x - w / 2, y, w, h, 6)
-  c.fill()
-  c.fillStyle = colors.contrast
-  c.font = '700 12px ' + getComputedStyle(document.body).fontFamily
+  c.roundRect(x - w / 2, y, w, h, 5)
+  if (solid) {
+    c.fillStyle = colors.ink
+    c.fill()
+  } else {
+    c.fillStyle = colors.win
+    c.fill()
+    c.strokeStyle = colors.ink
+    c.lineWidth = 1.5
+    c.stroke()
+  }
+  c.fillStyle = solid ? colors.win : colors.ink
+  c.font = '700 12px ' + colors.font
   c.textAlign = 'center'
   c.textBaseline = 'middle'
   c.fillText(label, x, y + h / 2 + 0.5)
@@ -293,27 +305,34 @@ function draw() {
   if (hasData) {
     // Franja del bucle en la zona de asas (se arrastra para mover el bucle entero)
     const yBand = H - HANDLE_ZONE / 2
-    c.fillStyle = colors.accent
-    c.globalAlpha = player.loopEnabled ? 0.55 : 0.3
-    c.fillRect(xa, yBand - 2, xb - xa, 4)
+    c.fillStyle = colors.ink
+    c.globalAlpha = player.loopEnabled ? 0.5 : 0.22
+    c.fillRect(xa, yBand - 1, xb - xa, 2)
     c.globalAlpha = 1
     // Líneas A/B
-    c.fillStyle = colors.accent
-    c.fillRect(Math.round(xa) - 0.75, RULER_H, 1.5, H - RULER_H - HANDLE_ZONE + 4)
-    c.fillStyle = colors.accentB
-    c.fillRect(Math.round(xb) - 0.75, RULER_H, 1.5, H - RULER_H - HANDLE_ZONE + 4)
-    // Triángulos en la regla
-    tri(c, xa, colors.accent)
-    tri(c, xb, colors.accentB)
-    drawHandle(c, xa, 'A', colors.accent)
-    drawHandle(c, xb, 'B', colors.accentB)
-
-    // Cursor de reproducción
-    c.fillStyle = colors.playhead
-    c.fillRect(Math.round(xp) - 1, RULER_H, 2, H - RULER_H - HANDLE_ZONE)
+    c.fillStyle = colors.ink
+    c.globalAlpha = 0.85
+    c.fillRect(Math.round(xa) - 0.5, RULER_H, 1, H - RULER_H - HANDLE_ZONE + 4)
+    c.setLineDash([3, 3])
+    c.strokeStyle = colors.ink
+    c.lineWidth = 1
     c.beginPath()
-    c.moveTo(xp - 6, RULER_H - 8)
-    c.lineTo(xp + 6, RULER_H - 8)
+    c.moveTo(Math.round(xb) + 0.5, RULER_H)
+    c.lineTo(Math.round(xb) + 0.5, H - HANDLE_ZONE + 4)
+    c.stroke()
+    c.setLineDash([])
+    c.globalAlpha = 1
+    tri(c, xa, colors.ink)
+    tri(c, xb, colors.ink)
+    drawHandle(c, xa, 'A', true)
+    drawHandle(c, xb, 'B', false)
+
+    // Cabezal (rojo, el único color)
+    c.fillStyle = colors.led
+    c.fillRect(Math.round(xp) - 0.75, RULER_H, 1.5, H - RULER_H - HANDLE_ZONE)
+    c.beginPath()
+    c.moveTo(xp - 5, RULER_H - 7)
+    c.lineTo(xp + 5, RULER_H - 7)
     c.lineTo(xp, RULER_H)
     c.closePath()
     c.fill()
@@ -322,19 +341,19 @@ function draw() {
     if (hoverX !== null && mode === 'none') {
       const th = viewport.pxToTime(hoverX)
       if (th >= 0 && th <= dur) {
-        c.fillStyle = colors.text3
+        c.fillStyle = colors.ink3
         c.globalAlpha = 0.6
         c.fillRect(crisp(hoverX) - 0.5, RULER_H, 1, waveBottom() - RULER_H)
         c.globalAlpha = 1
         const label = formatTime(th, 3)
-        c.font = '600 11px ' + getComputedStyle(document.body).fontFamily
+        c.font = '600 11px ' + colors.font
         const w = c.measureText(label).width + 10
         const lx = Math.min(Math.max(hoverX - w / 2, 2), W - w - 2)
-        c.fillStyle = colors.playhead
+        c.fillStyle = colors.ink
         c.beginPath()
         c.roundRect(lx, 2, w, RULER_H - 6, 4)
         c.fill()
-        c.fillStyle = colors.surface
+        c.fillStyle = colors.win
         c.textBaseline = 'middle'
         c.fillText(label, lx + 5, 2 + (RULER_H - 6) / 2 + 0.5)
       }
@@ -369,7 +388,7 @@ function buildOverviewCache() {
   c.setTransform(dpr, 0, 0, dpr, 0, 0)
   if (data) {
     const mid = OH / 2, half = OH / 2 - 3
-    c.fillStyle = colors.wave
+    c.fillStyle = colors.ink3
     c.beginPath()
     const bins = OVERVIEW_BINS
     const tops: number[] = [], bots: number[] = []
@@ -404,20 +423,20 @@ function drawOverview() {
   if (!dur) return
   const k = OW / dur
   // Bucle
-  c.fillStyle = colors.accent
-  c.globalAlpha = player.loopEnabled ? 0.22 : 0.12
+  c.fillStyle = colors.ink
+  c.globalAlpha = player.loopEnabled ? 0.16 : 0.08
   c.fillRect(player.a * k, 0, (player.b - player.a) * k, OH)
   c.globalAlpha = 1
   // Ventana del viewport
   const x0 = viewport.current.start * k
   const x1 = Math.max(x0 + 6, viewport.end * k)
-  c.strokeStyle = colors.text2
+  c.strokeStyle = colors.ink2
   c.lineWidth = 1.5
   c.beginPath()
   c.roundRect(Math.max(0.75, x0), 0.75, Math.min(OW - 0.75, x1) - Math.max(0.75, x0), OH - 1.5, 4)
   c.stroke()
-  // Cursor
-  c.fillStyle = colors.playhead
+  // Cabezal
+  c.fillStyle = colors.led
   c.fillRect(Math.round(player.position * k) - 0.75, 0, 1.5, OH)
 }
 
@@ -762,39 +781,40 @@ watch(
 </script>
 
 <template>
-  <section class="wave card" aria-label="Forma de onda">
-    <div ref="ovBox" class="overview">
-      <canvas ref="ov" @pointerdown="onOvDown" @pointermove="onOvMove" @pointerup="onOvUp" @pointercancel="onOvUp" aria-hidden="true" />
-    </div>
-    <div ref="box" class="main">
-      <canvas
-        ref="cv"
-        role="img"
-        :aria-label="`Onda. A ${formatTime(player.a)}, B ${formatTime(player.b)}, posición ${formatTime(player.position)}`"
-        @pointerdown="onDown"
-        @pointermove="onMove"
-        @pointerup="onUp"
-        @pointercancel="onUp"
-        @pointerleave="onLeave"
-      />
-      <button v-if="offA" class="edge" :class="[offA, 'a']" @click="bringMarker('a')">
-        <span v-if="offA === 'left'">‹</span> A <span v-if="offA === 'right'">›</span>
-      </button>
-      <button v-if="offB" class="edge" :class="[offB, 'b', { stacked: offA === offB }]" @click="bringMarker('b')">
-        <span v-if="offB === 'left'">‹</span> B <span v-if="offB === 'right'">›</span>
-      </button>
-      <div v-if="player.status === 'loading'" class="loading">Cargando audio…</div>
+  <section class="wave" aria-label="Forma de onda">
+    <div class="window">
+      <div ref="ovBox" class="overview">
+        <canvas ref="ov" @pointerdown="onOvDown" @pointermove="onOvMove" @pointerup="onOvUp" @pointercancel="onOvUp" aria-hidden="true" />
+      </div>
+      <div ref="box" class="main">
+        <canvas
+          ref="cv"
+          role="img"
+          :aria-label="`Onda. A ${formatTime(player.a)}, B ${formatTime(player.b)}, posición ${formatTime(player.position)}`"
+          @pointerdown="onDown"
+          @pointermove="onMove"
+          @pointerup="onUp"
+          @pointercancel="onUp"
+          @pointerleave="onLeave"
+        />
+        <button v-if="offA" class="edge solid" :class="offA" @click="bringMarker('a')">
+          <span v-if="offA === 'left'">‹</span> A <span v-if="offA === 'right'">›</span>
+        </button>
+        <button v-if="offB" class="edge" :class="[offB, { stacked: offA === offB }]" @click="bringMarker('b')">
+          <span v-if="offB === 'left'">‹</span> B <span v-if="offB === 'right'">›</span>
+        </button>
+        <div v-if="player.status === 'loading'" class="loading">Cargando la canción…</div>
+      </div>
     </div>
     <div class="toolbar">
       <div class="group">
-        <button class="btn small ghost" title="Alejar (−)" aria-label="Alejar" @click="zoomBy(0.5)"><Icon name="minus" /></button>
-        <button class="btn small ghost" title="Acercar (+)" aria-label="Acercar" @click="zoomBy(2)"><Icon name="plus" /></button>
-        <span class="sep" />
-        <button class="btn small ghost" :disabled="loopTooSmall" title="Ver el bucle (Z)" @click="zoomLoop"><Icon name="fitLoop" /> Bucle</button>
-        <button class="btn small ghost" title="Ver toda la canción (Shift+Z)" @click="zoomAll"><Icon name="fitAll" /> Todo</button>
+        <button class="flat" title="Alejar (−)" aria-label="Alejar" @click="zoomBy(0.5)"><ZoomOut /></button>
+        <button class="flat" title="Acercar (+)" aria-label="Acercar" @click="zoomBy(2)"><ZoomIn /></button>
+        <button class="flat" :disabled="loopTooSmall" title="Encuadrar A–B (Z)" @click="zoomLoop"><Scan /> A–B</button>
+        <button class="flat" title="Ver toda la canción (Shift+Z)" @click="zoomAll"><Maximize2 /> Toda</button>
       </div>
-      <button class="btn small" :class="{ on: player.follow }" :aria-pressed="player.follow" title="Seguir el cursor" @click="player.follow = !player.follow">
-        <Icon name="follow" /> Seguir
+      <button class="key small" :class="{ down: player.follow }" :aria-pressed="player.follow" title="La vista sigue al cabezal" @click="player.follow = !player.follow">
+        <Crosshair /> Seguir
       </button>
     </div>
   </section>
@@ -802,15 +822,24 @@ watch(
 
 <style scoped>
 .wave {
-  padding: 10px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
+}
+/* Ventana de la cinta: grafito con bisel */
+.window {
+  background: var(--window);
+  border-radius: var(--r-window);
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.55), 0 0 0 1px var(--shell-edge), 0 1px 0 1px var(--shell-light);
 }
 .overview {
-  height: 40px;
-  border-radius: 8px;
-  background: var(--surface-2);
+  height: 34px;
+  border-radius: 6px;
+  background: var(--window-2);
   overflow: hidden;
 }
 .overview canvas {
@@ -822,11 +851,9 @@ watch(
 }
 .main {
   position: relative;
-  height: clamp(190px, 34vh, 320px);
-  border-radius: 10px;
+  height: clamp(190px, 32vh, 300px);
+  border-radius: 6px;
   overflow: hidden;
-  background: var(--surface);
-  border: 1px solid var(--border);
 }
 .main canvas {
   display: block;
@@ -839,15 +866,19 @@ watch(
 .edge {
   position: absolute;
   top: 32px;
-  height: 28px;
+  height: 26px;
   padding: 0 10px;
-  border: none;
-  border-radius: 999px;
+  border-radius: 6px;
   font-size: 12px;
   font-weight: 700;
-  color: var(--accent-contrast);
-  box-shadow: var(--shadow);
+  border: 1.5px solid var(--window-ink);
+  background: var(--window);
+  color: var(--window-ink);
   animation: pop var(--t-base) var(--ease);
+}
+.edge.solid {
+  background: var(--window-ink);
+  color: var(--window);
 }
 .edge.left {
   left: 8px;
@@ -855,19 +886,13 @@ watch(
 .edge.right {
   right: 8px;
 }
-.edge.a {
-  background: var(--accent);
-}
-.edge.b {
-  background: var(--accent-b);
-}
 .edge.stacked {
-  top: 66px;
+  top: 64px;
 }
 @keyframes pop {
   from {
     opacity: 0;
-    transform: scale(0.9);
+    transform: scale(0.92);
   }
 }
 .loading {
@@ -875,7 +900,7 @@ watch(
   inset: 0;
   display: grid;
   place-items: center;
-  color: var(--text-2);
+  color: var(--window-ink-2);
   font-size: 14px;
 }
 .toolbar {
@@ -883,17 +908,11 @@ watch(
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  flex-wrap: wrap;
 }
 .group {
   display: flex;
   align-items: center;
   gap: 2px;
-}
-.sep {
-  width: 1px;
-  height: 20px;
-  background: var(--border);
-  margin: 0 6px;
+  flex-wrap: wrap;
 }
 </style>

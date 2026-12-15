@@ -17,8 +17,8 @@ export default defineConfig({
         orientation: 'any',
         start_url: '/',
         scope: '/',
-        theme_color: '#0f1214',
-        background_color: '#0f1214',
+        theme_color: '#e5e5e2',
+        background_color: '#f2f2f0',
         // "Abrir con…" en escritorio (PWA instalada)
         ...({
           file_handlers: [{ action: '/', accept: { 'audio/*': ['.mp3', '.m4a', '.aac', '.wav', '.flac', '.ogg', '.opus'] } }],
@@ -31,7 +31,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,webmanifest}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,webmanifest,woff2}'],
         navigateFallback: '/index.html',
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
       },

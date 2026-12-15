@@ -6,7 +6,9 @@ describe('regla', () => {
   it('elige el menor paso con al menos 90 px', () => {
     expect(STEPS[stepIndexFor(100)]).toBe(1)
     expect(STEPS[stepIndexFor(10)]).toBe(10)
-    expect(STEPS[stepIndexFor(60000)]).toBe(0.002)
+    expect(STEPS[stepIndexFor(60000)]).toBe(0.005)
+    // cada paso divide al siguiente
+    for (let i = 1; i < STEPS.length; i++) expect(Math.abs(STEPS[i] / STEPS[i - 1] - Math.round(STEPS[i] / STEPS[i - 1]))).toBeLessThan(1e-9)
   })
   it('decimales según el paso', () => {
     expect(decimalsFor(5)).toBe(0)

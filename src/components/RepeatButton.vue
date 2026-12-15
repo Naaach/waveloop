@@ -31,7 +31,7 @@ onBeforeUnmount(stop)
 </script>
 
 <template>
-  <button class="btn small" @pointerdown="start" @pointerup="stop" @pointerleave="stop" @pointercancel="stop" @keydown="onKey" @contextmenu.prevent>
+  <button class="key small" @pointerdown="start" @pointerup="stop" @pointerleave="stop" @pointercancel="stop" @keydown="onKey" @contextmenu.prevent>
     <slot />
   </button>
 </template>

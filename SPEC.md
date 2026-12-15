@@ -2,7 +2,7 @@
 
 > Reproductor A/B para practicar música: bucles precisos al milisegundo, bajada de velocidad progresiva sin perder el tono, cambio opcional de afinación de referencia (440 Hz → 432, 442…) y una forma de onda con zoom fluido. PWA instalable, offline, mismo código en todas las plataformas.
 
-Versión del documento: 1.2 · 2026-12-15
+Versión del documento: 1.3 · 2026-12-15
 
 ---
 
@@ -84,7 +84,7 @@ Versión del documento: 1.2 · 2026-12-15
 |---|---|---|
 | UI | **Vue 3 + TypeScript + Vite** | Lo dominas; Composition API encaja con un motor reactivo externo. |
 | Estado | **Pinia** | Stores pequeños y tipados: `library`, `player`, `ui`. |
-| Estilos | **CSS propio con design tokens** (custom properties) + scoped styles. Sin framework CSS. | Control total de la suavidad y de los detalles; la app tiene pocas pantallas y un lenguaje visual muy concreto. |
+| Estilos | **CSS propio con design tokens** (custom properties) + scoped styles, **iconos Lucide** y **Archivo** variable autoalojada. Sin framework CSS. | Control total de la suavidad y de los detalles; la app tiene pocas pantallas y un lenguaje visual muy concreto. |
 | Motor de tiempo/tono | **`signalsmith-stretch`** (WASM + AudioWorklet, paquete oficial) | Calidad polifónica muy superior a SoundTouch a velocidades bajas. Trae bucle (`loopStart/loopEnd`), seek (`input`), `rate` (con el tono intacto), `semitones` (para la afinación de referencia) e `inputTime` dentro del worklet. |
 | Forma de onda | **Canvas 2D propio** con pirámide de picos | WaveSurfer añade peso y una capa de abstracción que luego hay que puentear; un render propio da zoom infinito y 60 fps sin pelear. |
 | Picos y decodificación pesada | **Web Worker** (`peaks.worker.ts`) | Calcular la pirámide de picos fuera del hilo principal. |
@@ -364,30 +364,24 @@ Modos: **suave** (por defecto), **por páginas**, **ninguno**.
 
 ## 7. Interfaz: pantallas, secciones y sistema de diseño
 
-### 7.1 Lenguaje visual
+### 7.1 Lenguaje visual: un Walkman de los 80
 
-- **Rejilla de 8 px.** Radios: 8 (controles), 14 (tarjetas). Bordes de 1 px con contraste bajo; sombras casi inexistentes (una sola, muy suave, para elementos flotantes).
-- **Tipografía:** una sans del sistema (`system-ui`) para texto; tiempos y porcentajes siempre con `tabular-nums` para que no bailen. Escala: 12 / 14 / 16 / 20 / 28 / 40 (el tiempo actual grande a 40).
-- **Color:** fondo, superficie, borde, texto primario/secundario, **un acento** (p. ej. un azul verdoso) con variante suave para tintes, un acento secundario para B, y semánticos (peligro). Tema claro y oscuro automáticos por `prefers-color-scheme`, con override en Ajustes.
-- **Movimiento:** duraciones 120 / 200 / 320 ms; curva `cubic-bezier(0.2, 0, 0, 1)`. Las transiciones de estado (play↔pause, bucle on/off) son morfológicas y breves. Con `prefers-reduced-motion`, las animaciones de viewport se reducen a 0 (salto directo) y las de UI a 0 ms.
-- **Objetivos táctiles:** mínimo 44 × 44 px. Deslizadores con pista de 4 px y pulgar de 24 px que crece a 28 px al tocarlo.
-- **Densidad:** secciones en tarjetas con título pequeño en mayúsculas espaciadas; nunca más de un nivel de anidación visible.
+La app es un aparato, no un panel de control. Todo sale de un casete portátil de los 80, en blancos, grises y negros.
 
-Tokens en `src/styles/tokens.css`:
+- **Carcasa** de plástico gris muy claro (`--shell #e5e5e2` sobre `--page #f2f2f0`). En tema oscuro, la "edición negra" (`#222224` sobre `#171718`). Contiene la ventana de la cinta, el contador y las teclas. Tiene radio grande (28 px), un brillo de 1 px arriba y una rejilla de agarre estriada.
+- **Ventana de la cinta**: el panel grafito (`--window #232324`) con bisel interior donde corre la onda y el minimapa. Es igual en los dos temas. Dentro, la onda es gris y la parte reproducida, blanca.
+- **Un solo color: rojo piloto** (`--led #e5443a`). Solo para el **cabezal** (línea fina en la onda y el minimapa) y el **piloto** de la tecla Play. Rojo = "aquí está la cinta ahora".
+- **A y B sin color**: A es una asa blanca rellena con línea continua y B, una asa con contorno y línea discontinua. Se distinguen por la forma, no por el color.
+- **Teclas mecánicas** (`.key`): degradado, canto inferior de 3 px y hundimiento de 2 px al pulsar. Play y Repetir A–B **se quedan hundidas** mientras están activas, como los pulsadores del aparato. Las velocidades y afinaciones son filas de teclas pegadas donde la elegida queda hundida.
+- **Contador de cinta** con dígitos en celdas grafito y **dos bobinas** a los lados. La bobina izquierda pierde cinta y la derecha la gana según la posición. Giran a velocidad lineal constante, así que la que tiene menos cinta gira más rápido, y su ritmo depende de la velocidad elegida. Con `prefers-reduced-motion` no giran.
+- **Fader** con ranura hundida y mando estriado para la velocidad.
+- **Placas** para los mandos secundarios (Bucle, Velocidad, Afinación): sin fondo ni sombra, solo línea fina y radio de 18 px. Se diferencian de la carcasa a propósito.
+- **Tipografía**: Archivo variable (autoalojada, funciona sin conexión), usando su eje de anchura. El logotipo "WaveLoop" va en 800, cursiva y anchura 125, como una serigrafía de los 80. Los rótulos de sección van en anchura 118, en minúscula (nada de versalitas). El texto va en anchura 100. Las cifras van siempre en `tabular-nums`.
+- **Iconos**: Lucide (`lucide-vue-next`), con trazo fino y en el color del texto.
+- **Movimiento**: solo el que responde a una acción (teclas que se hunden, zoom suave) más las bobinas, que comunican que suena. Duraciones de 90 y 180 ms.
+- **Objetivos táctiles** de al menos 40–48 px. Foco visible con anillo del color del texto.
 
-```css
-:root {
-  --bg: #f6f7f8; --surface: #ffffff; --border: #e3e6ea;
-  --text: #15181c; --text-2: #5c6670;
-  --accent: #0e8f86; --accent-soft: rgba(14,143,134,.14);
-  --accent-b: #c2571e; --danger: #c43d3d;
-  --wave: #9aa3ad; --wave-played: var(--accent); --wave-rms: rgba(14,143,134,.55);
-  --loop-tint: rgba(14,143,134,.08);
-  --r-ctl: 8px; --r-card: 14px;
-  --t-fast: 120ms; --t-base: 200ms; --t-slow: 320ms; --ease: cubic-bezier(.2,0,0,1);
-}
-@media (prefers-color-scheme: dark) { :root { /* mismos nombres, valores oscuros */ } }
-```
+Tokens en `src/styles/tokens.css`.
 
 ### 7.2 Pantallas
 
@@ -722,7 +716,7 @@ Cada fase termina con algo que se puede probar. No se empieza la siguiente sin c
 3. **Exportar e importar bucles por canción** entra en la v1 (§8.1).
 4. **Almacenamiento:** las canciones se guardan dentro del navegador (IndexedDB), no hace falta decidir nada más.
 5. **Velocidad sin tocar el tono, siempre.** Se baja progresivamente (100 → 90 → 80…). La única forma de cambiar el tono es la **afinación de referencia** en Hz (440 → 432, 442…), opcional y sin cambiar el tempo. Sin transposición por semitonos en la v1.
-6. **Color de bucles:** paleta fija de 6 colores, sin selector libre.
+6. **Sin colores en los bucles.** Interfaz monocroma; el bucle activo se marca invirtiendo el renglón (fondo negro, texto blanco).
 
 ---
 

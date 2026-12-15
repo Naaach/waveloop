@@ -1,5 +1,6 @@
 /** Regla de tiempo adaptativa: elige el paso según el zoom y decide cuántos decimales mostrar. */
-export const STEPS = [0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600]
+// Cada paso divide al siguiente: al hacer zoom las etiquetas nuevas aparecen entre las existentes, sin saltos de rejilla.
+export const STEPS = [0.001, 0.005, 0.01, 0.05, 0.1, 0.5, 1, 5, 10, 30, 60, 300, 600]
 export const MIN_LABEL_PX = 90
 
 export function stepIndexFor(pps: number, minPx = MIN_LABEL_PX): number {

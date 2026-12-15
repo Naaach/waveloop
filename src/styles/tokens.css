@@ -1,63 +1,97 @@
-:root {
-  color-scheme: light dark;
-  --bg: #f4f5f6;
-  --surface: #ffffff;
-  --surface-2: #f0f2f3;
-  --border: #e2e5e8;
-  --border-strong: #cdd2d7;
-  --text: #15181c;
-  --text-2: #5c6670;
-  --text-3: #8a939c;
-  --accent: #0e8f86;
-  --accent-strong: #0b7a72;
-  --accent-soft: rgba(14, 143, 134, 0.12);
-  --accent-contrast: #ffffff;
-  --accent-b: #c2571e;
-  --accent-b-soft: rgba(194, 87, 30, 0.12);
-  --danger: #c43d3d;
-  --wave: #b3bac1;
-  --wave-played: #0e8f86;
-  --loop-tint: rgba(14, 143, 134, 0.09);
-  --loop-tint-on: rgba(14, 143, 134, 0.16);
-  --playhead: #15181c;
-  --ruler-bg: #fafbfb;
-  --grid: rgba(21, 24, 28, 0.06);
-  --shadow: 0 8px 30px rgba(15, 18, 20, 0.12);
+/*
+ * WaveLoop — tokens
+ * Un Walkman de los 80: carcasa de plástico claro (o la edición negra),
+ * una ventana grafito donde corre la cinta y teclas mecánicas.
+ * El único color es el rojo del cabezal / piloto de reproducción.
+ */
+@import '@fontsource-variable/archivo/wdth.css';
+@import '@fontsource-variable/archivo/wdth-italic.css';
 
-  --r-ctl: 8px;
-  --r-card: 14px;
-  --t-fast: 120ms;
-  --t-base: 200ms;
-  --t-slow: 320ms;
+:root {
+  color-scheme: light;
+
+  /* Carcasa y superficies */
+  --page: #f2f2f0;
+  --shell: #e5e5e2;
+  --shell-edge: #d2d2ce;
+  --shell-light: rgba(255, 255, 255, 0.85);
+  --plate-line: #d9d9d5;
+  --groove: #d0d0cc;
+
+  /* Tinta */
+  --ink: #1d1d1e;
+  --ink-2: #5d5d5a;
+  --ink-3: #969692;
+
+  /* Ventana de la cinta (igual en los dos temas) */
+  --window: #232324;
+  --window-2: #2c2c2d;
+  --window-ink: #efefec;
+  --window-ink-2: #9a9a96;
+  --window-ink-3: #5f5f5c;
+  --wave: #6c6c69;
+  --wave-played: #f1f1ee;
+  --loop-band: rgba(241, 241, 238, 0.07);
+  --loop-band-on: rgba(241, 241, 238, 0.13);
+
+  /* Teclas */
+  --key-top: #fbfbfa;
+  --key-bottom: #e6e6e3;
+  --key-edge: #c3c3bf;
+  --key-depth: #b4b4b0;
+  --key-ink: #2a2a2b;
+  --key-down-top: #dcdcd8;
+  --key-down-bottom: #e7e7e4;
+
+  /* Bobinas */
+  --reel-well: #d6d6d2;
+  --tape: #2b2b2c;
+  --tape-sheen: #4a4a4b;
+
+  /* Piloto / cabezal */
+  --led: #e5443a;
+  --led-glow: rgba(229, 68, 58, 0.45);
+
+  --r-shell: 28px;
+  --r-window: 14px;
+  --r-plate: 18px;
+  --r-key: 7px;
+
+  --t-fast: 90ms;
+  --t-base: 180ms;
   --ease: cubic-bezier(0.2, 0, 0, 1);
-  --font: system-ui, -apple-system, 'Segoe UI', Roboto, Ubuntu, Cantarell, 'Noto Sans', sans-serif;
-  --mono: ui-monospace, 'SF Mono', 'Cascadia Mono', 'Ubuntu Mono', Menlo, monospace;
+
+  --font: 'Archivo Variable', system-ui, sans-serif;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0f1214;
-    --surface: #171b1e;
-    --surface-2: #1e2327;
-    --border: #262c31;
-    --border-strong: #343b41;
-    --text: #e9edf0;
-    --text-2: #a1abb4;
-    --text-3: #6f7a84;
-    --accent: #2bb3a8;
-    --accent-strong: #3cc6ba;
-    --accent-soft: rgba(43, 179, 168, 0.14);
-    --accent-contrast: #06201e;
-    --accent-b: #e0773d;
-    --accent-b-soft: rgba(224, 119, 61, 0.14);
-    --wave: #4a545c;
-    --wave-played: #2bb3a8;
-    --loop-tint: rgba(43, 179, 168, 0.07);
-    --loop-tint-on: rgba(43, 179, 168, 0.14);
-    --playhead: #f2f5f7;
-    --ruler-bg: #14181a;
-    --grid: rgba(233, 237, 240, 0.05);
-    --shadow: 0 8px 30px rgba(0, 0, 0, 0.45);
+    color-scheme: dark;
+    --page: #171718;
+    --shell: #222224;
+    --shell-edge: #2f2f32;
+    --shell-light: rgba(255, 255, 255, 0.05);
+    --plate-line: #2e2e31;
+    --groove: #333336;
+
+    --ink: #ececea;
+    --ink-2: #a2a29f;
+    --ink-3: #6c6c6a;
+
+    --window: #121213;
+    --window-2: #1b1b1c;
+
+    --key-top: #3a3a3d;
+    --key-bottom: #2c2c2f;
+    --key-edge: #19191b;
+    --key-depth: #0f0f10;
+    --key-ink: #e6e6e3;
+    --key-down-top: #242426;
+    --key-down-bottom: #2c2c2f;
+
+    --reel-well: #2d2d30;
+    --tape: #0d0d0e;
+    --tape-sheen: #39393c;
   }
 }
 
@@ -65,6 +99,5 @@
   :root {
     --t-fast: 0ms;
     --t-base: 0ms;
-    --t-slow: 0ms;
   }
 }

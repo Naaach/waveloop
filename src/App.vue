@@ -15,8 +15,8 @@ watch(needRefresh, (v) => {
     <TransitionGroup name="toast">
       <div v-for="t in ui.toasts" :key="t.id" class="toast">
         <span>{{ t.text }}</span>
-        <button v-if="t.action" class="btn small primary" @click="t.action.run()">{{ t.action.label }}</button>
-        <button class="btn small ghost close" aria-label="Cerrar" @click="dismissToast(t.id)">✕</button>
+        <button v-if="t.action" class="key small" @click="t.action.run()">{{ t.action.label }}</button>
+        <button class="flat close" aria-label="Cerrar" @click="dismissToast(t.id)">✕</button>
       </div>
     </TransitionGroup>
   </div>
@@ -40,9 +40,9 @@ watch(needRefresh, (v) => {
   gap: 10px;
   padding: 8px 8px 8px 14px;
   border-radius: 12px;
-  background: var(--text);
-  color: var(--bg);
-  box-shadow: var(--shadow);
+  background: var(--ink);
+  color: var(--page);
+  box-shadow: 0 12px 30px -10px rgba(0, 0, 0, 0.4);
   font-size: 14px;
 }
 .toast span {
@@ -52,7 +52,8 @@ watch(needRefresh, (v) => {
   color: inherit;
 }
 .close:hover {
-  background: rgba(127, 127, 127, 0.2);
+  background: rgba(127, 127, 127, 0.25);
+  color: inherit;
 }
 .toast-enter-active,
 .toast-leave-active {

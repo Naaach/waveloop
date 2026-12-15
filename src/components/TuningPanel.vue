@@ -4,116 +4,122 @@ import { player, setTuning, tuningCents, TUNING_PRESETS } from '../stores/player
 import RepeatButton from './RepeatButton.vue'
 
 const cents = computed(() => tuningCents())
+const changed = computed(() => Math.abs(cents.value) >= 0.05)
 const centsLabel = computed(() => {
   const c = cents.value
-  if (Math.abs(c) < 0.05) return 'Original'
-  return `${c > 0 ? '+' : '−'}${Math.abs(c).toFixed(1)} cents`
+  if (!changed.value) return 'Afinación original'
+  return `${c > 0 ? '+' : '−'}${Math.abs(c).toFixed(1)} cents respecto al original`
 })
-function setFrom(e: Event) {
+function read(e: Event) {
   const v = parseFloat((e.target as HTMLInputElement).value.replace(',', '.'))
-  if (Number.isFinite(v)) setTuning(v, player.tuningTo)
+  return Number.isFinite(v) ? v : null
+}
+function setFrom(e: Event) {
+  const v = read(e)
+  if (v !== null) setTuning(v, player.tuningTo)
 }
 function setTo(e: Event) {
-  const v = parseFloat((e.target as HTMLInputElement).value.replace(',', '.'))
-  if (Number.isFinite(v)) setTuning(player.tuningFrom, v)
+  const v = read(e)
+  if (v !== null) setTuning(player.tuningFrom, v)
 }
 const to = (v: number) => setTuning(player.tuningFrom, v)
 </script>
 
 <template>
-  <section class="card" aria-label="Afinación">
-    <h2 class="card-title">Afinación <span class="hint">opcional · no cambia el tempo</span></h2>
+  <section class="plate" aria-labelledby="tune-h">
+    <div class="plate-head">
+      <h2 id="tune-h" class="legend">Afinación</h2>
+      <span class="legend-note">Opcional, no cambia el tempo</span>
+    </div>
 
     <div class="pair">
       <label class="hz">
-        <span class="lbl">La de la canción</span>
-        <span class="inp"><input class="field tnum" inputmode="decimal" :value="player.tuningFrom.toFixed(1)" @change="setFrom" /> Hz</span>
+        <span class="lbl">La de la grabación</span>
+        <span class="inp"><input class="field tnum" inputmode="decimal" :value="player.tuningFrom.toFixed(1)" @change="setFrom" /><span>Hz</span></span>
       </label>
-      <span class="arrow" aria-hidden="true">→</span>
       <label class="hz">
-        <span class="lbl">Oír en</span>
-        <span class="inp"><input class="field tnum" inputmode="decimal" :value="player.tuningTo.toFixed(1)" @change="setTo" /> Hz</span>
+        <span class="lbl">Escuchar en</span>
+        <span class="inp"><input class="field tnum" inputmode="decimal" :value="player.tuningTo.toFixed(1)" @change="setTo" /><span>Hz</span></span>
       </label>
     </div>
 
     <div class="row">
-      <div class="chips" role="group" aria-label="Afinaciones habituales">
-        <button v-for="p in TUNING_PRESETS" :key="p" class="chip" :class="{ on: Math.abs(player.tuningTo - p) < 0.05 }" @click="to(p)">{{ p }}</button>
+      <div class="keyrow presets" role="group" aria-label="Afinaciones habituales">
+        <button v-for="p in TUNING_PRESETS" :key="p" class="key tnum" :class="{ down: Math.abs(player.tuningTo - p) < 0.05 }" :aria-pressed="Math.abs(player.tuningTo - p) < 0.05" @click="to(p)">{{ p }}</button>
       </div>
       <div class="fine">
-        <RepeatButton class="tnum" title="−1 Hz" @step="to(player.tuningTo - 1)">−1</RepeatButton>
-        <RepeatButton class="tnum" title="−0.1 Hz" @step="to(player.tuningTo - 0.1)">−.1</RepeatButton>
-        <RepeatButton class="tnum" title="+0.1 Hz" @step="to(player.tuningTo + 0.1)">+.1</RepeatButton>
-        <RepeatButton class="tnum" title="+1 Hz" @step="to(player.tuningTo + 1)">+1</RepeatButton>
+        <RepeatButton class="tnum" aria-label="Bajar 1 Hz" @step="to(player.tuningTo - 1)">−1</RepeatButton>
+        <RepeatButton class="tnum" aria-label="Bajar 0,1 Hz" @step="to(player.tuningTo - 0.1)">−0,1</RepeatButton>
+        <RepeatButton class="tnum" aria-label="Subir 0,1 Hz" @step="to(player.tuningTo + 0.1)">+0,1</RepeatButton>
+        <RepeatButton class="tnum" aria-label="Subir 1 Hz" @step="to(player.tuningTo + 1)">+1</RepeatButton>
       </div>
     </div>
 
     <div class="foot">
-      <span class="cents tnum" :class="{ changed: Math.abs(cents) >= 0.05 }">{{ centsLabel }}</span>
-      <button class="btn small ghost" :disabled="Math.abs(cents) < 0.05" @click="to(player.tuningFrom)">Volver al original</button>
+      <span class="cents tnum" :class="{ changed }">{{ centsLabel }}</span>
+      <button class="flat" :disabled="!changed" @click="to(player.tuningFrom)">Volver a la original</button>
     </div>
   </section>
 </template>
 
 <style scoped>
 .pair {
-  display: flex;
-  align-items: flex-end;
-  gap: 10px;
-  margin-bottom: 12px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 14px;
 }
 .hz {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  flex: 1;
+  gap: 6px;
   min-width: 0;
 }
 .lbl {
-  font-size: 12px;
-  color: var(--text-2);
+  font-size: 13px;
+  color: var(--ink-2);
 }
 .inp {
   display: flex;
   align-items: center;
-  gap: 6px;
-  color: var(--text-2);
+  gap: 8px;
+  color: var(--ink-3);
   font-size: 13px;
 }
 .inp .field {
   width: 100%;
-  font-size: 17px;
-}
-.arrow {
-  color: var(--text-3);
-  padding-bottom: 9px;
+  color: var(--ink);
+  font-size: 18px;
+  font-variation-settings: 'wdth' 108;
 }
 .row {
   display: flex;
   justify-content: space-between;
-  align-items: center;
-  gap: 10px;
+  align-items: flex-end;
+  gap: 12px;
   flex-wrap: wrap;
+}
+.presets {
+  flex: 1 1 220px;
 }
 .fine {
   display: flex;
   gap: 4px;
 }
-.fine .btn {
-  min-width: 40px;
-}
 .foot {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-top: 10px;
+  gap: 8px;
+  margin-top: 12px;
+  flex-wrap: wrap;
 }
 .cents {
   font-size: 13px;
-  color: var(--text-3);
+  color: var(--ink-3);
 }
 .cents.changed {
-  color: var(--accent);
+  color: var(--ink);
   font-weight: 600;
 }
 </style>

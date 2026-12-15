@@ -1,13 +1,10 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue'
-import {
-  player, nudge, markerHere, setMarkerTime, saveCurrentLoop, selectLoop, renameLoop, recolorLoop, removeLoop, moveLoop,
-  exportLoops, importLoops, LOOP_COLORS,
-} from '../stores/player'
+import { nextTick, ref } from 'vue'
+import { BookmarkPlus, Pencil, ChevronUp, ChevronDown, Trash2, Download, Upload, Crosshair } from 'lucide-vue-next'
+import { player, nudge, markerHere, setMarkerTime, saveCurrentLoop, selectLoop, renameLoop, removeLoop, moveLoop, exportLoops, importLoops } from '../stores/player'
 import { formatTime } from '../waveform/format'
 import TimeField from './TimeField.vue'
 import RepeatButton from './RepeatButton.vue'
-import Icon from './Icon.vue'
 
 const steps = [-100, -10, -1, 1, 10, 100]
 const fileInput = ref<HTMLInputElement>()
@@ -16,8 +13,7 @@ const newName = ref('')
 const nameInput = ref<HTMLInputElement>()
 const renaming = ref<string | null>(null)
 const renameText = ref('')
-
-const active = computed(() => player.loops.find((l) => l.id === player.activeLoopId) ?? null)
+const renameInput = ref<HTMLInputElement[]>()
 
 async function startSave() {
   newName.value = `Bucle ${player.loops.length + 1}`
@@ -29,16 +25,18 @@ async function confirmSave() {
   await saveCurrentLoop(newName.value)
   naming.value = false
 }
-function startRename(id: string, name: string) {
+async function startRename(id: string, name: string) {
   renaming.value = id
   renameText.value = name
+  await nextTick()
+  renameInput.value?.[0]?.select()
 }
 async function confirmRename() {
   if (renaming.value) await renameLoop(renaming.value, renameText.value)
   renaming.value = null
 }
 function confirmDelete(id: string, name: string) {
-  if (confirm(`¿Eliminar el bucle "${name}"?`)) void removeLoop(id)
+  if (confirm(`¿Eliminar el bucle «${name}»?`)) void removeLoop(id)
 }
 function onImport(e: Event) {
   const f = (e.target as HTMLInputElement).files?.[0]
@@ -49,74 +47,64 @@ const label = (ms: number) => (ms > 0 ? `+${ms}` : `−${-ms}`)
 </script>
 
 <template>
-  <section class="card" aria-label="Bucle">
-    <h2 class="card-title">Bucle <span class="hint">arrastra A y B en la onda · con zoom, el ajuste es más fino</span></h2>
+  <section class="plate" aria-labelledby="loop-h">
+    <div class="plate-head">
+      <h2 id="loop-h" class="legend">Bucle A–B</h2>
+      <span class="legend-note">Arrastra A y B en la onda. Con zoom, el ajuste es más fino.</span>
+    </div>
 
-    <div v-for="m in (['a', 'b'] as const)" :key="m" class="marker-row" :class="m">
-      <span class="tag">{{ m.toUpperCase() }}</span>
+    <div v-for="m in (['a', 'b'] as const)" :key="m" class="marker-row">
+      <span class="tag" :class="{ solid: m === 'a' }">{{ m.toUpperCase() }}</span>
       <TimeField :value="m === 'a' ? player.a : player.b" :label="`Posición de ${m.toUpperCase()}`" @change="(t) => setMarkerTime(m, t)" />
-      <div class="nudges">
+      <div class="nudges" role="group" :aria-label="`Ajuste fino de ${m.toUpperCase()} en milisegundos`">
         <RepeatButton v-for="s in steps" :key="s" class="tnum" :title="`${label(s)} ms`" @step="nudge(m, s)">{{ label(s) }}</RepeatButton>
       </div>
-      <button class="btn small" @click="markerHere(m)">{{ m.toUpperCase() }} aquí</button>
+      <button class="flat here" :title="`Poner ${m.toUpperCase()} en el cabezal (${m === 'a' ? 'I' : 'O'})`" @click="markerHere(m)"><Crosshair /> Aquí</button>
     </div>
 
     <div class="meta">
-      <span class="tnum">Duración {{ (player.b - player.a).toFixed(3) }} s</span>
-      <label class="check"><input v-model="player.snapZero" type="checkbox" /> Ajustar a cruce por cero</label>
+      <span class="tnum">Dura {{ (player.b - player.a).toFixed(3) }} s</span>
+      <label class="check"><input v-model="player.snapZero" type="checkbox" /> Evitar clics en el salto</label>
     </div>
 
     <div class="saved">
       <div class="saved-head">
-        <span class="sub">Guardados</span>
-        <button v-if="!naming" class="btn small" @click="startSave"><Icon name="save" /> Guardar bucle</button>
+        <h3 class="sub">Guardados</h3>
+        <button v-if="!naming" class="key small" @click="startSave"><BookmarkPlus /> Guardar este bucle</button>
       </div>
+
       <form v-if="naming" class="name-row" @submit.prevent="confirmSave">
         <input ref="nameInput" v-model="newName" class="field" aria-label="Nombre del bucle" maxlength="40" />
-        <button class="btn primary small" type="submit">Guardar</button>
-        <button class="btn small ghost" type="button" @click="naming = false">Cancelar</button>
+        <button class="key small dark" type="submit">Guardar</button>
+        <button class="flat" type="button" @click="naming = false">Cancelar</button>
       </form>
 
-      <p v-if="!player.loops.length && !naming" class="empty">Aún no hay bucles guardados. Coloca A y B y pulsa «Guardar bucle».</p>
+      <p v-if="!player.loops.length && !naming" class="empty">Todavía no hay ninguno. Coloca A y B donde quieras y guárdalo con un nombre, por ejemplo «Solo» o «Puente».</p>
 
-      <div v-else class="chips loops">
-        <button
-          v-for="l in player.loops"
-          :key="l.id"
-          class="chip loop-chip"
-          :class="{ on: l.id === player.activeLoopId }"
-          :style="{ '--c': LOOP_COLORS[l.color] }"
-          :title="`${formatTime(l.a)} – ${formatTime(l.b)}`"
-          @click="selectLoop(l.id)"
-        >
-          <span class="dot" />{{ l.name }}
-        </button>
-      </div>
-
-      <div v-if="active" class="active-tools">
-        <template v-if="renaming === active.id">
-          <form class="name-row" @submit.prevent="confirmRename">
-            <input v-model="renameText" class="field" aria-label="Nuevo nombre" maxlength="40" />
-            <button class="btn primary small" type="submit">OK</button>
+      <ol v-else class="list">
+        <li v-for="l in player.loops" :key="l.id" class="item" :class="{ active: l.id === player.activeLoopId }">
+          <form v-if="renaming === l.id" class="name-row" @submit.prevent="confirmRename">
+            <input ref="renameInput" v-model="renameText" class="field" aria-label="Nuevo nombre" maxlength="40" />
+            <button class="key small dark" type="submit">Hecho</button>
           </form>
-        </template>
-        <template v-else>
-          <span class="sub tnum">«{{ active.name }}» · {{ formatTime(active.a) }} – {{ formatTime(active.b) }}</span>
-          <div class="row-btns">
-            <button class="btn small ghost" title="Renombrar" aria-label="Renombrar" @click="startRename(active.id, active.name)"><Icon name="edit" /></button>
-            <button class="btn small ghost" title="Cambiar color" aria-label="Cambiar color" @click="recolorLoop(active.id)">
-              <span class="swatch" :style="{ background: LOOP_COLORS[active.color] }" />
+          <template v-else>
+            <button class="pick" :aria-pressed="l.id === player.activeLoopId" @click="selectLoop(l.id)">
+              <span class="name">{{ l.name }}</span>
+              <span class="range tnum">{{ formatTime(l.a, 2) }} – {{ formatTime(l.b, 2) }}</span>
             </button>
-            <button class="btn small ghost" title="Mover a la izquierda" aria-label="Mover antes" @click="moveLoop(active.id, -1)"><Icon name="up" style="transform: rotate(-90deg)" /></button>
-            <button class="btn small ghost" title="Mover a la derecha" aria-label="Mover después" @click="moveLoop(active.id, 1)"><Icon name="up" style="transform: rotate(90deg)" /></button>
-            <button class="btn small ghost danger" title="Eliminar" aria-label="Eliminar" @click="confirmDelete(active.id, active.name)"><Icon name="trash" /></button>
-          </div>
-        </template>
-      </div>
+            <div v-if="l.id === player.activeLoopId" class="tools">
+              <button class="flat" title="Renombrar" aria-label="Renombrar" @click="startRename(l.id, l.name)"><Pencil /></button>
+              <button class="flat" title="Subir" aria-label="Subir" @click="moveLoop(l.id, -1)"><ChevronUp /></button>
+              <button class="flat" title="Bajar" aria-label="Bajar" @click="moveLoop(l.id, 1)"><ChevronDown /></button>
+              <button class="flat danger" title="Eliminar" aria-label="Eliminar" @click="confirmDelete(l.id, l.name)"><Trash2 /></button>
+            </div>
+          </template>
+        </li>
+      </ol>
 
       <div class="io">
-        <button class="btn small" @click="exportLoops"><Icon name="download" /> Exportar bucles</button>
-        <button class="btn small" @click="fileInput?.click()"><Icon name="upload" /> Importar bucles</button>
+        <button class="flat" @click="exportLoops"><Download /> Exportar bucles</button>
+        <button class="flat" @click="fileInput?.click()"><Upload /> Importar bucles</button>
         <input ref="fileInput" type="file" accept=".json,application/json" hidden @change="onImport" />
       </div>
     </div>
@@ -126,48 +114,47 @@ const label = (ms: number) => (ms > 0 ? `+${ms}` : `−${-ms}`)
 <style scoped>
 .marker-row {
   display: grid;
-  grid-template-columns: 28px 118px 1fr auto;
+  grid-template-columns: 26px 116px 1fr auto;
   align-items: center;
-  gap: 8px;
-  margin-bottom: 8px;
+  gap: 10px;
+  margin-bottom: 10px;
 }
 .tag {
-  width: 28px;
-  height: 28px;
-  border-radius: 7px;
+  width: 26px;
+  height: 24px;
+  border-radius: 5px;
   display: grid;
   place-items: center;
   font-weight: 700;
   font-size: 13px;
-  color: var(--accent-contrast);
+  border: 1.5px solid var(--ink);
 }
-.a .tag {
-  background: var(--accent);
-}
-.b .tag {
-  background: var(--accent-b);
+.tag.solid {
+  background: var(--ink);
+  color: var(--page);
 }
 .marker-row .field {
   width: 100%;
 }
 .nudges {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 4px;
-  flex-wrap: wrap;
 }
-.nudges .btn {
-  padding: 0 6px;
-  min-width: 40px;
+.nudges :deep(.key) {
+  padding: 0;
+  font-size: 12.5px;
+}
+.here {
+  padding: 0 8px;
 }
 @media (max-width: 640px) {
   .marker-row {
-    grid-template-columns: 28px 1fr auto;
+    grid-template-columns: 26px 1fr auto;
   }
   .nudges {
     grid-column: 1 / -1;
     order: 3;
-    display: grid;
-    grid-template-columns: repeat(6, 1fr);
   }
 }
 .meta {
@@ -175,24 +162,13 @@ const label = (ms: number) => (ms > 0 ? `+${ms}` : `−${-ms}`)
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 8px;
-  color: var(--text-2);
+  color: var(--ink-3);
   font-size: 13px;
-  padding: 4px 0 14px;
-  border-bottom: 1px solid var(--border);
-}
-.check {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  cursor: pointer;
-}
-.check input {
-  accent-color: var(--accent);
-  width: 16px;
-  height: 16px;
+  padding: 2px 0 16px;
+  border-bottom: 1px solid var(--plate-line);
 }
 .saved {
-  padding-top: 12px;
+  padding-top: 14px;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -203,60 +179,85 @@ const label = (ms: number) => (ms > 0 ? `+${ms}` : `−${-ms}`)
   align-items: center;
 }
 .sub {
-  font-size: 13px;
-  color: var(--text-2);
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  font-variation-settings: 'wdth' 112;
 }
 .empty {
   margin: 0;
-  font-size: 13px;
-  color: var(--text-3);
+  font-size: 14px;
+  color: var(--ink-3);
+  max-width: 52ch;
 }
 .name-row {
   display: flex;
   gap: 6px;
+  align-items: center;
+  width: 100%;
 }
 .name-row .field {
   flex: 1;
 }
-.loop-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
+/* Lista como la etiqueta de una cinta: renglones finos */
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--plate-line);
 }
-.loop-chip .dot {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--c);
-}
-.loop-chip.on {
-  background: color-mix(in srgb, var(--c) 16%, var(--surface));
-  border-color: var(--c);
-  color: var(--text);
-}
-.active-tools {
+.item {
   display: flex;
   align-items: center;
+  gap: 6px;
+  min-height: 48px;
+  border-bottom: 1px solid var(--plate-line);
+  padding: 4px 2px;
+}
+.pick {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
   justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
-  padding: 6px 8px 6px 12px;
-  border-radius: 10px;
-  background: var(--surface-2);
+  gap: 12px;
+  padding: 8px 10px;
+  border: none;
+  background: none;
+  border-radius: 8px;
+  text-align: left;
 }
-.row-btns {
+.pick:hover {
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+}
+.name {
+  font-weight: 560;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.range {
+  font-size: 13px;
+  color: var(--ink-3);
+  flex: none;
+}
+.item.active .pick {
+  background: var(--ink);
+  color: var(--page);
+}
+.item.active .range {
+  color: color-mix(in srgb, var(--page) 70%, transparent);
+}
+.tools {
   display: flex;
-  gap: 2px;
 }
-.swatch {
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
+.tools .flat {
+  padding: 0 8px;
 }
 .io {
   display: flex;
-  gap: 8px;
+  gap: 4px;
   flex-wrap: wrap;
-  padding-top: 4px;
+  margin-left: -10px;
 }
 </style>

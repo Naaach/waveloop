@@ -1,12 +1,16 @@
 <script setup lang="ts">
-import { nextTick, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
+import { SkipBack, Rewind, Play, Pause, FastForward, Repeat } from 'lucide-vue-next'
 import { player, togglePlay, skip, goToA, toggleLoop, seek } from '../stores/player'
 import { formatTime, parseTime } from '../waveform/format'
-import Icon from './Icon.vue'
+import TapeReel from './TapeReel.vue'
 
 const editing = ref(false)
 const draft = ref('')
 const input = ref<HTMLInputElement>()
+
+const progress = computed(() => (player.duration ? player.position / player.duration : 0))
+const chars = computed(() => formatTime(player.position).split(''))
 
 async function startEdit() {
   draft.value = formatTime(player.position)
@@ -22,125 +26,203 @@ function commit() {
 </script>
 
 <template>
-  <section class="card transport" aria-label="Transporte">
-    <div class="time">
-      <input
-        v-if="editing"
-        ref="input"
-        v-model="draft"
-        class="field big-input"
-        inputmode="decimal"
-        aria-label="Ir a la posición"
-        @keydown.enter="commit"
-        @keydown.esc="editing = false"
-        @blur="commit"
-      />
-      <button v-else class="now tnum" title="Toca para escribir una posición" @click="startEdit">{{ formatTime(player.position) }}</button>
-      <div class="ab tnum">
-        <span class="a">A {{ formatTime(player.a) }}</span>
-        <span class="dot">·</span>
-        <span class="b">B {{ formatTime(player.b) }}</span>
-        <span class="dot">·</span>
-        <span>{{ (player.b - player.a).toFixed(3) }} s</span>
+  <section class="deck" aria-label="Reproducción">
+    <div class="counter-row">
+      <TapeReel :fill="1 - progress" :spinning="player.playing" :rate="player.rate" />
+      <div class="counter">
+        <input
+          v-if="editing"
+          ref="input"
+          v-model="draft"
+          class="counter-input tnum"
+          inputmode="decimal"
+          aria-label="Ir a la posición"
+          @keydown.enter="commit"
+          @keydown.esc="editing = false"
+          @blur="commit"
+        />
+        <button v-else class="digits" title="Toca para escribir una posición" :aria-label="`Posición ${formatTime(player.position)}. Toca para cambiarla`" @click="startEdit">
+          <span v-for="(c, i) in chars" :key="i" :class="/\d/.test(c) ? 'cell' : 'sep'">{{ c }}</span>
+        </button>
+        <div class="ab tnum">
+          <span><b class="tag solid">A</b>{{ formatTime(player.a) }}</span>
+          <span><b class="tag">B</b>{{ formatTime(player.b) }}</span>
+        </div>
       </div>
+      <TapeReel :fill="progress" :spinning="player.playing" :rate="player.rate" />
     </div>
-    <div class="controls">
-      <button class="btn ghost" title="Ir a A (Enter)" aria-label="Ir a A" @click="goToA"><Icon name="toA" /></button>
-      <button class="btn ghost tnum" title="Atrás 5 s (←)" @click="skip(-5)">−5s</button>
-      <button class="play" :class="{ playing: player.playing }" :disabled="player.status !== 'ready'" :aria-label="player.playing ? 'Pausa' : 'Reproducir'" title="Reproducir / pausa (Espacio)" @click="togglePlay">
-        <Icon :name="player.playing ? 'pause' : 'play'" />
+
+    <div class="keys" role="group" aria-label="Transporte">
+      <button class="key" title="Ir a A (Enter)" aria-label="Ir a A" @click="goToA"><SkipBack /></button>
+      <button class="key" title="Atrás 5 s (←)" aria-label="Atrás 5 segundos" @click="skip(-5)"><Rewind /><span class="k">5 s</span></button>
+      <button
+        class="key dark play"
+        :class="{ down: player.playing }"
+        :disabled="player.status !== 'ready'"
+        :aria-label="player.playing ? 'Pausa' : 'Reproducir'"
+        :aria-pressed="player.playing"
+        title="Reproducir / pausa (Espacio)"
+        @click="togglePlay"
+      >
+        <span class="led" :class="{ on: player.playing }" />
+        <Pause v-if="player.playing" /><Play v-else />
       </button>
-      <button class="btn ghost tnum" title="Adelante 5 s (→)" @click="skip(5)">+5s</button>
-      <button class="btn" :class="{ on: player.loopEnabled }" :aria-pressed="player.loopEnabled" title="Repetir A–B (L)" aria-label="Repetir A–B" @click="toggleLoop">
-        <Icon name="loop" />
+      <button class="key" title="Adelante 5 s (→)" aria-label="Adelante 5 segundos" @click="skip(5)"><span class="k">5 s</span><FastForward /></button>
+      <button class="key" :class="{ down: player.loopEnabled }" :aria-pressed="player.loopEnabled" title="Repetir A–B (L)" aria-label="Repetir A–B" @click="toggleLoop">
+        <Repeat /><span class="k">A–B</span>
       </button>
     </div>
   </section>
 </template>
 
 <style scoped>
-.transport {
+.deck {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 14px;
-  padding: 18px 16px;
+  gap: 18px;
 }
-.time {
+.counter-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  width: 100%;
+}
+.counter {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
+  gap: 8px;
 }
-.now {
+.digits {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 8px;
   border: none;
-  background: none;
-  font-size: 40px;
-  font-weight: 300;
-  letter-spacing: -0.02em;
-  line-height: 1.1;
-  padding: 0 6px;
-  border-radius: 8px;
+  border-radius: 10px;
+  background: var(--window);
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.55), 0 0 0 1px var(--shell-edge), 0 1px 0 1px var(--shell-light);
+  color: var(--window-ink);
+  font-size: 26px;
+  font-weight: 500;
+  font-variation-settings: 'wdth' 112;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
 }
-.now:hover {
-  background: var(--surface-2);
-}
-.big-input {
-  font-size: 28px;
-  height: 48px;
-  width: 210px;
+.cell {
+  display: inline-block;
+  min-width: 0.78em;
+  padding: 5px 0;
   text-align: center;
+  border-radius: 3px;
+  background: linear-gradient(var(--window-2), var(--window) 50%, var(--window-2));
+}
+.sep {
+  color: var(--window-ink-2);
+  padding: 0 1px;
+}
+.counter-input {
+  width: 190px;
+  height: 46px;
+  border-radius: 10px;
+  border: none;
+  background: var(--window);
+  color: var(--window-ink);
+  text-align: center;
+  font-size: 22px;
+  font-variation-settings: 'wdth' 112;
+}
+.counter-input:focus {
+  outline: 2px solid var(--ink);
 }
 .ab {
+  display: flex;
+  gap: 16px;
   font-size: 13px;
-  color: var(--text-2);
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-  justify-content: center;
+  color: var(--ink-2);
 }
-.ab .a {
-  color: var(--accent);
-  font-weight: 600;
-}
-.ab .b {
-  color: var(--accent-b);
-  font-weight: 600;
-}
-.dot {
-  color: var(--text-3);
-}
-.controls {
-  display: flex;
+.ab span {
+  display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 6px;
+}
+.tag {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 16px;
+  border-radius: 4px;
+  font-size: 11px;
+  border: 1.5px solid var(--ink);
+  color: var(--ink);
+}
+.tag.solid {
+  background: var(--ink);
+  color: var(--page);
+}
+.keys {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+.keys .key {
+  --h: 48px;
+  min-width: 56px;
+}
+.k {
+  font-size: 12px;
+  font-weight: 600;
+  font-variation-settings: 'wdth' 110;
 }
 .play {
-  width: 64px;
-  height: 64px;
+  --h: 56px;
+  min-width: 84px;
+  margin-bottom: 3px;
+}
+.play .lucide {
+  width: 22px;
+  height: 22px;
+  fill: currentColor;
+}
+.led {
+  position: absolute;
+  top: 7px;
+  right: 8px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
-  border: none;
-  background: var(--accent);
-  color: var(--accent-contrast);
-  display: grid;
-  place-items: center;
-  transition: transform var(--t-fast) var(--ease), background var(--t-fast) var(--ease);
-  touch-action: manipulation;
+  background: #4a4a4c;
+  transition: background var(--t-base), box-shadow var(--t-base);
 }
-.play:hover {
-  background: var(--accent-strong);
+.led.on {
+  background: var(--led);
+  box-shadow: 0 0 6px var(--led-glow);
 }
-.play:active {
-  transform: scale(0.94);
-}
-.play:disabled {
-  opacity: 0.4;
-}
-.play .icon {
-  width: 28px;
-  height: 28px;
-}
-.play:not(.playing) .icon {
-  transform: translateX(2px);
+@media (max-width: 420px) {
+  .counter-row {
+    gap: 10px;
+  }
+  .counter-row :deep(.reel) {
+    width: 48px;
+    height: 48px;
+  }
+  .digits {
+    font-size: 21px;
+  }
+  .keys {
+    gap: 6px;
+  }
+  .keys .key {
+    min-width: 0;
+    padding: 0 10px;
+  }
+  .keys .key .k {
+    display: none;
+  }
+  .play {
+    min-width: 72px;
+  }
 }
 </style>
