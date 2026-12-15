@@ -6,6 +6,8 @@ Hoja de ruta para que la app pase de "funciona" a "fina": fácil sin manual, son
 
 Documentos de apoyo:
 
+- [youtube.md](./youtube.md): ¿bucles y listas con vídeos de YouTube? Análisis y propuesta.
+- [pruebas-usuarios.md](./pruebas-usuarios.md): guion de las pruebas con músicos (G8).
 - [competencia.md](./competencia.md): qué hacen Anytune, Moises, Transcribe!, Amazing Slow Downer y YouTube, y qué nos llevamos.
 - [interfaz.md](./interfaz.md): análisis de la interfaz actual y propuesta para simplificarla.
 
@@ -20,15 +22,16 @@ Documentos de apoyo:
 
 La interfaz actual enseña todo a la vez: más de 50 controles en la pantalla de una canción. El músico viene a hacer tres cosas: **elegir un trozo, bajarlo de velocidad y repetirlo**. Todo lo demás debe aparecer solo cuando hace falta. Detalle en [interfaz.md](./interfaz.md).
 
-- [ ] **G1. Pantalla de canción en tres zonas**: onda + transporte, velocidad, bucles. Afinación y Entrenar pasan a un panel «Más» (hoja inferior en móvil).
+- [x] **G1. Pantalla de canción en tres zonas** (`363b27b`): onda + transporte, velocidad, bucles. Afinación y Entrenar pasan a un panel «Más» (hoja inferior en móvil).
   *Hecho cuando:* a primera vista hay ≤ 15 controles y una persona nueva completa "repetir el solo al 70 %" sin ayuda.
-- [ ] **G2. Ajuste fino bajo demanda**: los campos de tiempo y los botones ±1/±10/±100 ms desaparecen de la vista normal y salen al tocar la etiqueta A o B (popover con lupa de la onda).
-- [ ] **G3. Crear un bucle con un gesto**: arrastrar sobre la onda (o pulsación larga en móvil) crea A–B directamente; «Nuevo bucle» solo pone nombre. Al soltar, el bucle suena.
-- [ ] **G4. Primer uso guiado sin texto largo**: canción de ejemplo libre de derechos (unos 20 s) ya cargada la primera vez; A y B laten una vez; una sola pista contextual ("Arrastra A y B") que desaparece al primer arrastre.
-- [ ] **G5. Velocidad con un solo gesto principal**: escalones 100…50 grandes; ±1 % detrás de una pulsación larga sobre el número. Quitar ±5 (lo cubren los escalones).
-- [ ] **G6. Entrenar como modo, no como formulario**: botón «Subir sola» en el panel de velocidad; el plan por defecto (empieza 20 puntos por debajo, +5 cada 2 vueltas) y se edita en el panel «Más».
-- [ ] **G7. Exportar/Importar y «Evitar clics» fuera de la vista**: al menú ⋯ de la lista de bucles y a Ajustes.
-- [ ] **G8. Pruebas de uso con 5–10 músicos** (guitarra, bajo, batería, voz, viento): 5 tareas cronometradas, grabación de pantalla con permiso. Repetir tras G1–G7.
+  *Estado:* de más de 50 controles a 25 (18 contando los escalones de velocidad como uno). Falta validar con G8 y, si hace falta, ocultar −/+ de zoom en táctil (el pellizco ya lo hace).
+- [x] **G2. Ajuste fino bajo demanda** (`b379a65`): los campos de tiempo y los botones ±1/±10/±100 ms desaparecen de la vista normal y salen al tocar la etiqueta A o B (popover con lupa de la onda).
+- [x] **G3. Crear un bucle con un gesto** (`195e2bd`): arrastrar sobre la onda (o pulsación larga en móvil) crea A–B directamente; «Nuevo bucle» solo pone nombre. Al soltar, el bucle suena.
+- [x] **G4. Primer uso guiado sin texto largo** (`da99e8b`): canción de ejemplo propia (CC0) con botón en la biblioteca vacía; no se carga sola: canción de ejemplo libre de derechos (unos 20 s) ya cargada la primera vez; A y B laten una vez; una sola pista contextual ("Arrastra A y B") que desaparece al primer arrastre.
+- [x] **G5. Velocidad con un solo gesto principal** (`9422efe`): escalones 100…50 grandes; − y + visibles a los lados del número (más claro que una pulsación larga); fuera ±5 y el deslizador.
+- [x] **G6. Entrenar como modo, no como formulario** (`9422efe`): botón «Subir sola» en el panel de velocidad; arranca desde tu velocidad actual (o desde el plan si estás al 100 %), +5 cada 2 vueltas por defecto; el plan se edita en «Más».
+- [x] **G7. Exportar/Importar y «Evitar clics» fuera de la vista** (`363b27b`): al menú ⋯ de la lista de bucles y a Ajustes.
+- [ ] **G8. Pruebas de uso con 5–10 músicos** — guion listo en [pruebas-usuarios.md](./pruebas-usuarios.md); necesita personas reales (guitarra, bajo, batería, voz, viento): 5 tareas cronometradas, grabación de pantalla con permiso. Repetir tras G1–G7.
   *Hecho cuando:* todas las tareas < 30 s de media y ninguna pregunta "¿esto qué hace?".
 
 ## Fase 2 · Práctica de verdad (lo que la competencia ya da por hecho)
@@ -57,6 +60,10 @@ Moises cobra por separar voces/instrumentos en sus servidores. Hoy ya se puede h
 - [ ] **G22. Prueba de concepto**: separar 4 pistas (voz, batería, bajo, resto) de 1 min en un portátil y en un móvil gama media; medir tiempo, memoria y calidad.
 - [ ] **G23. Si G22 cumple**: botón «Quitar mi instrumento» con 4 interruptores de pista, procesado en segundo plano con barra de progreso, descarga del modelo solo bajo demanda (aviso del tamaño).
 - [ ] **G24. Encabezados COOP/COEP** en Cloudflare (`_headers`) si el motor lo necesita (SharedArrayBuffer); comprobar que nada se rompe.
+
+## Fase 4b · YouTube (pendiente de tu decisión)
+
+- [ ] **G30. Modo YouTube**: vídeos de YouTube como segundo tipo de canción, con bucles aproximados, velocidad limitada a la de YouTube, Subir sola y listas. Ver [youtube.md](./youtube.md).
 
 ## Fase 5 · Escalar sin perder la esencia
 
