@@ -10,6 +10,7 @@ import TransportBar from '../components/TransportBar.vue'
 import LoopPanel from '../components/LoopPanel.vue'
 import SpeedPanel from '../components/SpeedPanel.vue'
 import MoreSheet from '../components/MoreSheet.vue'
+import MarkerSheet from '../components/MarkerSheet.vue'
 import SiteFooter from '../components/SiteFooter.vue'
 import { m } from '../i18n'
 
@@ -57,6 +58,7 @@ usePlayerShortcuts()
       </div>
       <SiteFooter />
       <MoreSheet :open="moreOpen" @close="moreOpen = false" />
+      <MarkerSheet />
     </template>
   </div>
 </template>

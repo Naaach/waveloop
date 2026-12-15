@@ -6,7 +6,7 @@ import { Viewport } from '../waveform/Viewport'
 import * as store from '../data/db'
 import type { Loop, SongMeta, SongState } from '../data/db'
 import { buildLoopFile, parseLoopFile, safeFileName, shareOrDownload } from '../data/loopFile'
-import { toast } from './ui'
+import { toast, ui } from './ui'
 import { settings } from './settings'
 import { t } from '../i18n'
 
@@ -159,6 +159,7 @@ function applyState(st: SongState | undefined, duration: number) {
 
 export function closeSong() {
   stopTraining()
+  ui.marker = null
   void flushState()
   engine.pause()
   openToken++

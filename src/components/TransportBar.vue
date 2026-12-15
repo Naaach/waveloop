@@ -6,6 +6,7 @@ import { formatTime, parseTime } from '../waveform/format'
 import TapeReel from './TapeReel.vue'
 import { settings } from '../stores/settings'
 import { m } from '../i18n'
+import { ui } from '../stores/ui'
 
 const editing = ref(false)
 const draft = ref('')
@@ -47,8 +48,8 @@ function commit() {
           <span v-for="(c, i) in chars" :key="i" :class="/\d/.test(c) ? 'cell' : 'sep'">{{ c }}</span>
         </button>
         <div class="ab tnum">
-          <span><b class="tag solid">A</b>{{ formatTime(player.a) }}</span>
-          <span><b class="tag">B</b>{{ formatTime(player.b) }}</span>
+          <button class="ab-btn" :title="m.marker.open('A')" @click="ui.marker = 'a'"><b class="tag solid">A</b>{{ formatTime(player.a) }}</button>
+          <button class="ab-btn" :title="m.marker.open('B')" @click="ui.marker = 'b'"><b class="tag">B</b>{{ formatTime(player.b) }}</button>
         </div>
       </div>
       <TapeReel :fill="progress" :spinning="player.playing" :rate="player.rate" />
@@ -141,14 +142,23 @@ function commit() {
 }
 .ab {
   display: flex;
-  gap: 16px;
+  gap: 4px;
   font-size: 13px;
   color: var(--ink-2);
 }
-.ab span {
+.ab-btn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  border: none;
+  background: none;
+  padding: 6px 8px;
+  border-radius: 8px;
+  color: inherit;
+  font: inherit;
+}
+.ab-btn:hover {
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
 }
 .tag {
   display: inline-grid;

@@ -1,13 +1,10 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue'
-import { Plus, Pencil, ChevronUp, ChevronDown, Trash2, Crosshair, Save, Undo2 } from 'lucide-vue-next'
-import { player, nudge, markerHere, setMarkerTime, newLoop, selectLoop, renameLoop, removeLoop, moveLoop, activeModified, saveActiveLoop, revertActiveLoop } from '../stores/player'
+import { Plus, Pencil, Trash2, Save, Undo2 } from 'lucide-vue-next'
+import { player, newLoop, selectLoop, renameLoop, removeLoop, activeModified, saveActiveLoop, revertActiveLoop } from '../stores/player'
 import { formatTime } from '../waveform/format'
-import TimeField from './TimeField.vue'
-import RepeatButton from './RepeatButton.vue'
 import { m } from '../i18n'
 
-const steps = [-100, -10, -1, 1, 10, 100]
 const naming = ref(false)
 const newName = ref('')
 const nameInput = ref<HTMLInputElement>()
@@ -15,7 +12,6 @@ const renaming = ref<string | null>(null)
 const renameText = ref('')
 const renameInput = ref<HTMLInputElement[]>()
 
-const active = computed(() => player.loops.find((l) => l.id === player.activeLoopId) ?? null)
 // Depende de A/B y del bucle activo: se recalcula al mover los selectores
 const modified = computed(() => (void player.a, void player.b, void player.loops.length, activeModified()))
 
@@ -42,7 +38,6 @@ async function confirmRename() {
 function confirmDelete(id: string, name: string) {
   if (confirm(m.value.loops.deleteConfirm(name))) void removeLoop(id)
 }
-const label = (ms: number) => (ms > 0 ? `+${ms}` : `−${-ms}`)
 </script>
 
 <template>
@@ -79,35 +74,16 @@ const label = (ms: number) => (ms > 0 ? `+${ms}` : `−${-ms}`)
               <span class="changed">{{ m.loops.unsaved(l.name) }}</span>
               <button class="key small dark" @click="saveActiveLoop"><Save /> {{ m.loops.saveChanges }}</button>
               <button class="flat" @click="revertActiveLoop"><Undo2 /> {{ m.loops.undo }}</button>
+              <button class="flat" @click="startNew"><Plus /> {{ m.loops.saveAsNew }}</button>
             </template>
             <template v-else>
               <button class="flat" @click="startRename(l.id, l.name)"><Pencil /> {{ m.common.rename }}</button>
-              <button class="flat" :aria-label="m.common.moveUp" :title="m.common.moveUp" @click="moveLoop(l.id, -1)"><ChevronUp /></button>
-              <button class="flat" :aria-label="m.common.moveDown" :title="m.common.moveDown" @click="moveLoop(l.id, 1)"><ChevronDown /></button>
               <button class="flat danger" @click="confirmDelete(l.id, l.name)"><Trash2 /> {{ m.common.delete }}</button>
             </template>
           </div>
         </template>
       </li>
     </ol>
-
-    <div class="editor">
-      <h3 class="sub">
-        <template v-if="active">{{ m.loops.editOf(active.name, modified) }}</template>
-        <template v-else>{{ m.loops.editNone }}</template>
-        <span class="legend-note tnum">{{ m.loops.lasts((player.b - player.a).toFixed(3)) }}</span>
-      </h3>
-
-      <div v-for="mk in (['a', 'b'] as const)" :key="mk" class="marker-row">
-        <span class="tag" :class="{ solid: mk === 'a' }">{{ mk.toUpperCase() }}</span>
-        <TimeField :value="mk === 'a' ? player.a : player.b" :label="m.loops.positionOf(mk.toUpperCase())" @change="(t) => setMarkerTime(mk, t)" />
-        <div class="nudges" role="group" :aria-label="m.loops.moveMs(mk.toUpperCase())">
-          <RepeatButton v-for="s in steps" :key="s" class="tnum" :title="`${label(s)} ms`" @step="nudge(mk, s)">{{ label(s) }}</RepeatButton>
-        </div>
-        <button class="flat here" :title="m.loops.hereTitle(mk.toUpperCase(), mk === 'a' ? 'I' : 'O')" @click="markerHere(mk)"><Crosshair /> {{ m.common.here }}</button>
-      </div>
-
-    </div>
 
   </section>
 </template>

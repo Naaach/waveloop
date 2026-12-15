@@ -5,7 +5,7 @@ import { player, audioData, viewport, setMarkers, setA, setB, commitMarkers, see
 import { rangeMinMax, OVERVIEW_BINS } from '../waveform/peaks'
 import { STEPS, stepIndexFor, minorDivisions, decimalsFor, ticksIn, smoothstep } from '../waveform/ruler'
 import { formatTime } from '../waveform/format'
-import { toast } from '../stores/ui'
+import { toast, ui } from '../stores/ui'
 import { reduceMotion } from '../stores/settings'
 import { m } from '../i18n'
 import { ZoomIn, ZoomOut, Scan, Maximize2, Crosshair } from 'lucide-vue-next'
@@ -698,7 +698,9 @@ function onUp(e: PointerEvent) {
     mode = 'none'
     dragX = null
   } else if (mode === 'markerPending' || mode === 'bandPending') {
-    mode = 'none' // toque sin arrastrar: no cambia nada
+    // Toque sin arrastrar sobre A o B: abre el ajuste fino
+    if (mode === 'markerPending') ui.marker = which
+    mode = 'none'
   } else if (mode === 'markerPinch') {
     if (e.pointerId === primaryId) {
       commitMarkers(which)
