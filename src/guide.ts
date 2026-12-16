@@ -53,7 +53,7 @@ export const GUIDES: Record<'es' | 'en', Guide> = {
         h: 'Paso a paso',
         steps: [
           'Abre una canción desde tu dispositivo (MP3, M4A, AAC, WAV, FLAC u OGG; lo que tu navegador sepa reproducir). Si solo quieres probar, usa la canción de ejemplo.',
-          'Marca el trozo arrastrando por la regla de tiempo, la franja de arriba de la onda. También puedes mantener pulsado sobre la onda un momento y arrastrar (en el móvil, así), o arrastrar con Mayús. Al soltar, el trozo empieza a sonar en bucle. Arrastrando la onda te mueves por la canción.',
+          'Marca el trozo arrastrando por la regla de tiempo, la franja de arriba de la onda. También puedes mantener pulsado sobre la onda un momento y arrastrar (en el móvil, así), arrastrar con Mayús, o hacer doble clic (doble toque en el móvil), dejarlo pulsado y arrastrar: A queda donde pulsas y B donde sueltas. Al soltar, el trozo empieza a sonar en bucle. Arrastrando la onda te mueves por la canción.',
           'Ajusta el inicio (A) y el final (B) arrastrando los selectores. Si acercas la onda, el ajuste es más fino; tocando A o B tienes pasos de 1, 10 y 100 milisegundos.',
           'Elige la velocidad: 90, 80, 70 %… o con − y + de uno en uno, entre el 25 y el 150 %. El tono no cambia.',
           'Guarda el trozo con un nombre («Solo», «Puente», «Intro») para volver a él cuando quieras.',
@@ -67,15 +67,15 @@ export const GUIDES: Record<'es' | 'en', Guide> = {
         ],
       },
       {
-        h: 'Subir sola: de lento a tempo real',
+        h: 'Entrenamiento: de lento a tempo real',
         p: [
-          'Con «Subir sola», WaveLoop empieza a la velocidad que tengas puesta y la sube un poco cada pocas repeticiones (por ejemplo, +5 % cada 2 vueltas) hasta llegar al 100 %. Puedes cambiar el plan en «Más».',
+          'Con «Entrenamiento», WaveLoop empieza a la velocidad que tengas puesta y la sube un poco cada pocas repeticiones (por ejemplo, +5 % cada 2 vueltas) hasta llegar al 100 %. El plan se cambia con el engranaje de la tarjeta de velocidad.',
         ],
       },
       {
         h: 'Afinación de referencia',
         p: [
-          'Si la grabación no está afinada en La 440 Hz, o tu instrumento está en 432 o 442 Hz, puedes cambiar la referencia sin tocar la velocidad. Está en «Más», junto al plan de práctica.',
+          'Si la grabación no está afinada en La 440 Hz, o tu instrumento está en 432 o 442 Hz, puedes cambiar la referencia sin tocar la velocidad. Está en «Más».',
         ],
       },
       {
@@ -152,7 +152,7 @@ export const GUIDES: Record<'es' | 'en', Guide> = {
         h: 'Step by step',
         steps: [
           'Open a song from your device (MP3, M4A, AAC, WAV, FLAC or OGG; whatever your browser can play). To just try it, use the example song.',
-          'Mark the section by dragging along the time ruler, the strip above the waveform. You can also press and hold on the waveform for a moment, then drag (that is how it works on a phone), or drag with Shift. When you let go, the section starts looping. Dragging the waveform moves through the song.',
+          'Mark the section by dragging along the time ruler, the strip above the waveform. You can also press and hold on the waveform for a moment, then drag (that is how it works on a phone), drag with Shift, or double-click (double-tap on a phone), hold and drag: A stays where you press and B goes where you let go. When you let go, the section starts looping. Dragging the waveform moves through the song.',
           'Adjust the start (A) and end (B) by dragging the handles. Zoom in on the waveform for finer control; tap A or B for 1, 10 and 100 millisecond steps.',
           'Pick a speed: 90, 80, 70 %… or use − and + one step at a time, from 25 to 150 %. The pitch stays the same.',
           'Save the section with a name ("Solo", "Bridge", "Intro") to come back to it whenever you like.',
@@ -166,15 +166,15 @@ export const GUIDES: Record<'es' | 'en', Guide> = {
         ],
       },
       {
-        h: 'Auto speed-up: from slow to full tempo',
+        h: 'Training: from slow to full tempo',
         p: [
-          'With "Auto speed-up", WaveLoop starts at your current speed and raises it a little every few repeats (for example +5 % every 2 loops) until it reaches 100 %. You can change the plan under "More".',
+          'With "Training", WaveLoop starts at your current speed and raises it a little every few repeats (for example +5 % every 2 loops) until it reaches 100 %. Change the plan with the gear on the speed card.',
         ],
       },
       {
         h: 'Reference tuning',
         p: [
-          'If the recording is not tuned to A 440 Hz, or your instrument is at 432 or 442 Hz, you can change the reference without changing the speed. It is under "More", next to the practice plan.',
+          'If the recording is not tuned to A 440 Hz, or your instrument is at 432 or 442 Hz, you can change the reference without changing the speed. It is under "More".',
         ],
       },
       {
@@ -245,7 +245,7 @@ export function appJsonLd(lang: 'es' | 'en') {
         ? [
             'Bucles A/B sin cortes',
             'Velocidad del 25 al 150 % sin cambiar el tono',
-            'Subida automática de velocidad por repeticiones',
+            'Entrenamiento: sube la velocidad sola cada pocas repeticiones',
             'Cambio de afinación de referencia (432, 440, 442 Hz…)',
             'Varios bucles con nombre por canción, exportables',
             'Funciona sin conexión; el audio no sale del dispositivo',
@@ -253,7 +253,7 @@ export function appJsonLd(lang: 'es' | 'en') {
         : [
             'Seamless A/B loops',
             'Speed from 25 to 150 % without changing pitch',
-            'Automatic speed-up every few repeats',
+            'Training: speed rises by itself every few repeats',
             'Reference tuning change (432, 440, 442 Hz…)',
             'Several named loops per song, exportable',
             'Works offline; audio never leaves the device',

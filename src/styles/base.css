@@ -248,3 +248,25 @@ input[type='range']::-moz-range-thumb {
   height: 16px;
   margin: 0;
 }
+
+/*
+ * Esquinas continuas (superelipse, como las de Apple): la curva entra poco a poco
+ * en vez de un arco de círculo. Donde el navegador aún no lo admite, quedan esquinas
+ * redondeadas normales con el mismo radio. Solo en superficies: los círculos
+ * (bobinas, LED, interruptores) y las píldoras se quedan como están.
+ */
+@supports (corner-shape: squircle) {
+  .shell,
+  .plate,
+  .sheet,
+  .window,
+  .key,
+  .field,
+  .cassette,
+  .drop,
+  .toast,
+  .counter-input,
+  .hint {
+    corner-shape: squircle;
+  }
+}
