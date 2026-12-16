@@ -38,6 +38,9 @@ Requiere Node 22 (ver `.nvmrc`). Añade `?debug` a la URL para tener `window.__w
    - Build output directory: `dist`
    - Variable de entorno: `NODE_VERSION` = `22`
 3. **Save and Deploy**. Cada push a `main` publica; cada rama tiene su URL de preview.
+4. Dominio: en el proyecto → **Custom domains** → **Set up a custom domain** → `waveloop.nachodiaz.es`. Como el DNS de `nachodiaz.es` está en Cloudflare, crea solo el CNAME y el certificado.
+
+Al compartir el enlace, `index.html` trae las etiquetas Open Graph y de X/Twitter con la imagen `public/og.png` (1200×630). Las URL de esas etiquetas apuntan a `https://waveloop.nachodiaz.es/`: si cambia el dominio, cámbialas ahí. Para comprobar la vista previa: [opengraph.xyz](https://www.opengraph.xyz/) o el inspector de publicaciones de Facebook/LinkedIn (borra su caché si ya se compartió antes).
 
 `public/_headers` ya configura la caché (assets inmutables, `index.html` y `sw.js` sin caché). Las rutas tipo `/song/…` funcionan sin configurar nada: Pages sirve `index.html` cuando no hay `404.html`.
 

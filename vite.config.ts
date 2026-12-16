@@ -32,6 +32,8 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,webmanifest,woff2,m4a}'],
+        // La imagen para compartir solo la piden las redes, no hace falta guardarla sin conexión
+        globIgnores: ['**/og.png'],
         navigateFallback: '/index.html',
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
       },

@@ -9,3 +9,6 @@
 
 /manifest.webmanifest
   Cache-Control: no-cache
+
+/og.png
+  Cache-Control: public, max-age=86400
