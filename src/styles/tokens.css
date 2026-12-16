@@ -52,9 +52,9 @@
   --led: #e5443a;
   --led-glow: rgba(229, 68, 58, 0.45);
 
-  --r-shell: 28px;
-  --r-window: 14px;
-  --r-plate: 18px;
+  --r-shell: 22px;
+  --r-window: 10px;
+  --r-plate: 14px;
   --r-key: 7px;
 
   --t-fast: 90ms;

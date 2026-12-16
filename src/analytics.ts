@@ -45,6 +45,7 @@ export type EventName =
   | 'tuning-change' // { hz }
   // Interfaz
   | 'more-open'
+  | 'training-settings' // engranaje de la tarjeta de velocidad
   | 'shortcut' // { key } (una vez por tecla y sesión)
   | 'zoom-loop' // «Ver A–B»
   | 'guide-cta' // botón «Abrir WaveLoop» de la guía { lang }

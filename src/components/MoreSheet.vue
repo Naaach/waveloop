@@ -2,7 +2,6 @@
 import { ref } from 'vue'
 import { Download, Upload, Settings, Keyboard } from 'lucide-vue-next'
 import BottomSheet from './BottomSheet.vue'
-import TrainingSettings from './TrainingSettings.vue'
 import TuningPanel from './TuningPanel.vue'
 import { exportLoops, importLoops } from '../stores/player'
 import { m } from '../i18n'
@@ -19,10 +18,6 @@ function onImport(e: Event) {
 
 <template>
   <BottomSheet :open="open" :title="m.more.title" @close="emit('close')">
-    <section class="sec">
-      <h3 class="sub">{{ m.more.practice }}</h3>
-      <TrainingSettings />
-    </section>
     <section class="sec">
       <TuningPanel flat />
     </section>

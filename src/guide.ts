@@ -67,15 +67,15 @@ export const GUIDES: Record<'es' | 'en', Guide> = {
         ],
       },
       {
-        h: 'Subir sola: de lento a tempo real',
+        h: 'Entrenamiento: de lento a tempo real',
         p: [
-          'Con «Subir sola», WaveLoop empieza a la velocidad que tengas puesta y la sube un poco cada pocas repeticiones (por ejemplo, +5 % cada 2 vueltas) hasta llegar al 100 %. Puedes cambiar el plan en «Más».',
+          'Con «Entrenamiento», WaveLoop empieza a la velocidad que tengas puesta y la sube un poco cada pocas repeticiones (por ejemplo, +5 % cada 2 vueltas) hasta llegar al 100 %. El plan se cambia con el engranaje de la tarjeta de velocidad.',
         ],
       },
       {
         h: 'Afinación de referencia',
         p: [
-          'Si la grabación no está afinada en La 440 Hz, o tu instrumento está en 432 o 442 Hz, puedes cambiar la referencia sin tocar la velocidad. Está en «Más», junto al plan de práctica.',
+          'Si la grabación no está afinada en La 440 Hz, o tu instrumento está en 432 o 442 Hz, puedes cambiar la referencia sin tocar la velocidad. Está en «Más».',
         ],
       },
       {
@@ -166,15 +166,15 @@ export const GUIDES: Record<'es' | 'en', Guide> = {
         ],
       },
       {
-        h: 'Auto speed-up: from slow to full tempo',
+        h: 'Training: from slow to full tempo',
         p: [
-          'With "Auto speed-up", WaveLoop starts at your current speed and raises it a little every few repeats (for example +5 % every 2 loops) until it reaches 100 %. You can change the plan under "More".',
+          'With "Training", WaveLoop starts at your current speed and raises it a little every few repeats (for example +5 % every 2 loops) until it reaches 100 %. Change the plan with the gear on the speed card.',
         ],
       },
       {
         h: 'Reference tuning',
         p: [
-          'If the recording is not tuned to A 440 Hz, or your instrument is at 432 or 442 Hz, you can change the reference without changing the speed. It is under "More", next to the practice plan.',
+          'If the recording is not tuned to A 440 Hz, or your instrument is at 432 or 442 Hz, you can change the reference without changing the speed. It is under "More".',
         ],
       },
       {
@@ -245,7 +245,7 @@ export function appJsonLd(lang: 'es' | 'en') {
         ? [
             'Bucles A/B sin cortes',
             'Velocidad del 25 al 150 % sin cambiar el tono',
-            'Subida automática de velocidad por repeticiones',
+            'Entrenamiento: sube la velocidad sola cada pocas repeticiones',
             'Cambio de afinación de referencia (432, 440, 442 Hz…)',
             'Varios bucles con nombre por canción, exportables',
             'Funciona sin conexión; el audio no sale del dispositivo',
@@ -253,7 +253,7 @@ export function appJsonLd(lang: 'es' | 'en') {
         : [
             'Seamless A/B loops',
             'Speed from 25 to 150 % without changing pitch',
-            'Automatic speed-up every few repeats',
+            'Training: speed rises by itself every few repeats',
             'Reference tuning change (432, 440, 442 Hz…)',
             'Several named loops per song, exportable',
             'Works offline; audio never leaves the device',

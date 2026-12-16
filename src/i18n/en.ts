@@ -24,7 +24,7 @@ export const en: Messages = {
   more: {
     title: 'More options',
     open: 'More',
-    practice: 'Auto speed-up: plan',
+    practice: 'Training plan',
     loopsFile: 'Loops file',
     loopsFileHint: 'To keep a copy or move your loops to another device (no audio).',
   },
@@ -155,7 +155,8 @@ export const en: Messages = {
     slider: 'Speed',
     down: (n: number) => `Down ${n} %`,
     up: (n: number) => `Up ${n} %`,
-    auto: 'Auto speed-up',
+    auto: 'Training',
+    planSettings: 'Training settings',
     autoPlan: (step: number, every: number, target: number) => `+${step} % every ${every} ${every === 1 ? 'pass' : 'passes'} up to ${target} %`,
   },
   tuning: {
@@ -193,8 +194,8 @@ export const en: Messages = {
     stop: 'Stop',
     hint: 'Uses the active loop and starts from A. You can keep moving A and B while practising.',
     goal: (p: number) => `Target reached: ${p} %. The loop keeps playing at that speed.`,
-    stoppedNeedsLoop: 'Auto speed-up stopped: it needs Repeat A–B on.',
-    stoppedLoopOff: 'Auto speed-up stopped because Repeat A–B was turned off.',
+    stoppedNeedsLoop: 'Training stopped: it needs Repeat A–B on.',
+    stoppedLoopOff: 'Training stopped because Repeat A–B was turned off.',
   },
   settings: {
     title: 'Settings',

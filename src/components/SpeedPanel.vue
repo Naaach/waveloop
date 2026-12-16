@@ -1,8 +1,16 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue'
-import { TrendingUp, Square } from 'lucide-vue-next'
+import { TrendingUp, Square, Settings } from 'lucide-vue-next'
+import BottomSheet from './BottomSheet.vue'
+import TrainingSettings from './TrainingSettings.vue'
 import { player, setRatePct as applyPct, SPEED_STEPS, training, startTraining, stopTraining } from '../stores/player'
-import { trackSettled } from '../analytics'
+import { track, trackSettled } from '../analytics'
+
+const planOpen = ref(false)
+function openPlan() {
+  planOpen.value = true
+  track('training-settings')
+}
 
 /** Cambiar la velocidad desde el panel (y contarlo una vez, con el valor final). */
 function setRatePct(v: number, via: 'step' | 'plusminus' = 'plusminus') {
@@ -58,7 +66,7 @@ const status = computed(() => {
   <section class="plate speed" aria-labelledby="speed-h">
     <div class="plate-head">
       <h2 id="speed-h" class="legend">{{ m.speed.title }}</h2>
-      <span class="legend-note">{{ m.speed.note }}</span>
+      <button class="flat gear" :aria-label="m.speed.planSettings" :title="m.speed.planSettings" @click="openPlan"><Settings /></button>
     </div>
 
     <div class="value">
@@ -85,8 +93,12 @@ const status = computed(() => {
     </div>
     <div v-else class="auto">
       <button class="key dark" :disabled="!canTrain" @click="autoStart"><TrendingUp /> {{ m.speed.auto }}</button>
-      <span class="plan">{{ m.speed.autoPlan(training.stepPct, training.every, training.targetPct) }}</span>
+      <button class="flat plan" :title="m.speed.planSettings" @click="openPlan">{{ m.speed.autoPlan(training.stepPct, training.every, training.targetPct) }}</button>
     </div>
+
+    <BottomSheet :open="planOpen" :title="m.more.practice" @close="planOpen = false">
+      <TrainingSettings />
+    </BottomSheet>
   </section>
 </template>
 
@@ -180,5 +192,30 @@ const status = computed(() => {
 }
 .step.now {
   background: var(--led);
+}
+/* Cabecera: título a la izquierda; nota y engranaje a la derecha */
+.speed .plate-head {
+  justify-content: flex-start;
+  align-items: center;
+}
+
+/* Engranaje: ajustes del entrenamiento */
+.gear {
+  margin: -6px -8px -6px auto;
+  padding: 6px;
+  color: var(--ink-2);
+}
+.gear svg {
+  width: 20px;
+  height: 20px;
+}
+.plan.flat {
+  padding: 4px 6px;
+  text-align: left;
+  font: inherit;
+  font-size: 13px;
+  color: var(--ink-3);
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
 }
 </style>

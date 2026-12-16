@@ -23,7 +23,7 @@ export const es = {
   more: {
     title: 'Más opciones',
     open: 'Más',
-    practice: 'Subir sola: plan',
+    practice: 'Plan de entrenamiento',
     loopsFile: 'Archivo de bucles',
     loopsFileHint: 'Para guardar una copia o pasar los bucles a otro dispositivo (sin el audio).',
   },
@@ -154,7 +154,8 @@ export const es = {
     slider: 'Velocidad',
     down: (n: number) => `Bajar ${n} %`,
     up: (n: number) => `Subir ${n} %`,
-    auto: 'Subir sola',
+    auto: 'Entrenamiento',
+    planSettings: 'Ajustar el entrenamiento',
     autoPlan: (step: number, every: number, target: number) => `+${step} % cada ${every} ${every === 1 ? 'vuelta' : 'vueltas'} hasta el ${target} %`,
   },
   tuning: {
@@ -192,8 +193,8 @@ export const es = {
     stop: 'Parar',
     hint: 'Usa el bucle activo y empieza desde A. Puedes seguir moviendo A y B mientras entrenas.',
     goal: (p: number) => `Objetivo conseguido: ${p} %. El bucle sigue sonando a esa velocidad.`,
-    stoppedNeedsLoop: '«Subir sola» se ha parado: necesita Repetir A–B activado.',
-    stoppedLoopOff: '«Subir sola» se ha parado porque se ha quitado Repetir A–B.',
+    stoppedNeedsLoop: 'El entrenamiento se ha parado: necesita Repetir A–B activado.',
+    stoppedLoopOff: 'El entrenamiento se ha parado porque se ha quitado Repetir A–B.',
   },
   settings: {
     title: 'Ajustes',
