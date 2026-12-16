@@ -53,7 +53,7 @@ export const GUIDES: Record<'es' | 'en', Guide> = {
         h: 'Paso a paso',
         steps: [
           'Abre una canción desde tu dispositivo (MP3, M4A, AAC, WAV, FLAC u OGG; lo que tu navegador sepa reproducir). Si solo quieres probar, usa la canción de ejemplo.',
-          'Marca el trozo arrastrando por la regla de tiempo, la franja de arriba de la onda. También puedes mantener pulsado sobre la onda un momento y arrastrar (en el móvil, así), o arrastrar con Mayús. Al soltar, el trozo empieza a sonar en bucle. Arrastrando la onda te mueves por la canción.',
+          'Marca el trozo arrastrando por la regla de tiempo, la franja de arriba de la onda. También puedes mantener pulsado sobre la onda un momento y arrastrar (en el móvil, así), arrastrar con Mayús, o hacer doble clic (doble toque en el móvil), dejarlo pulsado y arrastrar: A queda donde pulsas y B donde sueltas. Al soltar, el trozo empieza a sonar en bucle. Arrastrando la onda te mueves por la canción.',
           'Ajusta el inicio (A) y el final (B) arrastrando los selectores. Si acercas la onda, el ajuste es más fino; tocando A o B tienes pasos de 1, 10 y 100 milisegundos.',
           'Elige la velocidad: 90, 80, 70 %… o con − y + de uno en uno, entre el 25 y el 150 %. El tono no cambia.',
           'Guarda el trozo con un nombre («Solo», «Puente», «Intro») para volver a él cuando quieras.',
@@ -152,7 +152,7 @@ export const GUIDES: Record<'es' | 'en', Guide> = {
         h: 'Step by step',
         steps: [
           'Open a song from your device (MP3, M4A, AAC, WAV, FLAC or OGG; whatever your browser can play). To just try it, use the example song.',
-          'Mark the section by dragging along the time ruler, the strip above the waveform. You can also press and hold on the waveform for a moment, then drag (that is how it works on a phone), or drag with Shift. When you let go, the section starts looping. Dragging the waveform moves through the song.',
+          'Mark the section by dragging along the time ruler, the strip above the waveform. You can also press and hold on the waveform for a moment, then drag (that is how it works on a phone), drag with Shift, or double-click (double-tap on a phone), hold and drag: A stays where you press and B goes where you let go. When you let go, the section starts looping. Dragging the waveform moves through the song.',
           'Adjust the start (A) and end (B) by dragging the handles. Zoom in on the waveform for finer control; tap A or B for 1, 10 and 100 millisecond steps.',
           'Pick a speed: 90, 80, 70 %… or use − and + one step at a time, from 25 to 150 %. The pitch stays the same.',
           'Save the section with a name ("Solo", "Bridge", "Intro") to come back to it whenever you like.',

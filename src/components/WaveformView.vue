@@ -561,6 +561,8 @@ let selPrev: [number, number] = [0, 0]
 let armX = 0
 /** Mayús pulsada al empezar: el arrastre marca en vez de desplazar. */
 let shiftSelect = false
+/** Segunda pulsación de un doble clic/toque: A queda ahí y arrastrar mueve B. */
+let doubleArmed = false
 function clearPress() {
   if (pressTimer !== null) clearTimeout(pressTimer)
   pressTimer = null
@@ -654,11 +656,27 @@ function onDown(e: PointerEvent) {
     // que un toque o el temblor del dedo cambie A/B).
     startHit = hit
     shiftSelect = e.shiftKey && e.pointerType === 'mouse'
+    doubleArmed = false
     if (hit === 'a' || hit === 'b') {
       mode = 'markerPending'
       which = hit
     } else if (hit === 'band') mode = 'bandPending'
-    else {
+    else if (
+      hit === 'wave' &&
+      audioData.peaks &&
+      downTime - lastTap.t < 320 &&
+      Math.abs(x - lastTap.x) < 24
+    ) {
+      // Doble clic (o doble toque) y mantener: A en ese punto y, al arrastrar, se mueve B.
+      // Si se suelta sin arrastrar, sigue siendo el doble clic de siempre (zoom).
+      clearPress()
+      doubleArmed = true
+      mode = 'selectArmed'
+      armX = x
+      selT0 = viewport.pxToTime(x)
+      selPrev = [player.a, player.b]
+      lastTap = { t: 0, x: 0 }
+    } else {
       mode = 'pending'
       // Mantener pulsado sobre la onda prepara el marcado de un trozo (ratón y táctil)
       if (hit === 'wave' && !shiftSelect && audioData.peaks) {
@@ -785,6 +803,7 @@ function onUp(e: PointerEvent) {
     mode = 'none'
     dragX = null
   } else if (mode === 'selectArmed') {
+    if (doubleArmed) viewport.zoomAt(2, x) // doble clic sin arrastrar: zoom, como siempre
     mode = 'none'
   } else if (mode === 'pending' && e.pointerId === primaryId) {
     const quick = performance.now() - downTime < 350 && Math.abs(x - startX) < 10 && Math.abs(y - startY) < 12
