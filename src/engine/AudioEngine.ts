@@ -39,7 +39,13 @@ type Listener = () => void
 type WrapListener = (wrapTime: number) => void
 
 const MIN_LOOP = 0.05
-const FADE = 0.005 // s, fundido al cambiar de voz
+const FADE = 0.005 // s, fundido al cambiar de voz (saltos y pausas)
+/**
+ * Fundido al cambiar de voz sin saltar (p. ej. del bucle precalculado al estirador
+ * al coger A/B, y de vuelta al soltarlos). Las dos voces suenan igual pero no están
+ * en fase: con 5 ms se oía un golpecito; con 40 ms el paso es inaudible.
+ */
+const SWAP_FADE = 0.04
 const CACHE_MAX = 6
 
 interface Voice {
@@ -67,6 +73,10 @@ export class AudioEngine {
   private segs: Segment[] = [{ output: 0, input: 0, rate: 1, active: false, loopStart: 0, loopEnd: 0 }]
   private lead = 0.05
   private endTimer: number | null = null
+  /** Voz original con bucle nativo que suena ahora: A/B se le cambian en caliente. */
+  private liveLoop: Voice | null = null
+  /** Duración del fundido para la próxima reprogramación. */
+  private fade = FADE
   private listeners = new Set<Listener>()
   private beforeWrapListeners = new Set<WrapListener>()
   private wrapListeners = new Set<Listener>()
@@ -277,37 +287,93 @@ export class AudioEngine {
       // Un cambio manual anula lo programado para el salto
       if (this.pendingRate && this.pendingRate.at >= T) this.pendingRate = null
     }
+    this.route(this.pushSeg(changes, T), T)
+  }
+
+  /** Añade al modelo un segmento desde T con los cambios dados (sin tocar las voces). */
+  private pushSeg(changes: Partial<Segment>, T: number): Segment {
     const prev = this.segAt(T)
     const next: Segment = { ...prev, input: this.inputAt(T), ...changes, output: T, voiceLoopEnd: undefined }
     const kept = this.segs.filter((s) => s.output < T)
     // Conservar solo el segmento vigente y el nuevo.
-    const now = this.ctx.currentTime
+    const now = this.ctx!.currentTime
     while (kept.length > 1 && kept[1].output <= now) kept.shift()
     if (!kept.length) kept.push({ ...prev })
     kept.push(next)
     this.segs = kept
-    this.route(next, T)
+    return next
+  }
+
+  /**
+   * Mover A/B mientras suena sin reiniciar nada. Reprogramar la voz en cada
+   * movimiento del dedo (≈60 veces/s) metía un microcorte y, en el estirador,
+   * un salto de posición cada vez: eso era el «rascado». Aquí solo se cambian los
+   * límites del bucle en la voz viva (bucle nativo del navegador o el estirador,
+   * sin `input`, así que no busca). Devuelve false si hace falta reprogramar.
+   */
+  private retargetLoop(): boolean {
+    if (!this.ctx || !this.node || !this.playing) return false
+    const T = this.ctx.currentTime + this.lead
+    const cur = this.segAt(T)
+    const f = this.loopFields()
+    if (!cur.active || cur.loopEnd - cur.loopStart < MIN_LOOP || f.loopEnd - f.loopStart < MIN_LOOP) return false
+    if (this.segs.some((s) => s.output > T)) return false // hay un cambio programado (modo entrenar)
+    if (this.inputAt(T) >= f.loopEnd) return false
+    if (this.voice === 'original' && this.liveLoop) {
+      this.liveLoop.src.loopStart = f.loopStart
+      this.liveLoop.src.loopEnd = f.loopEnd
+    } else if (this.voice === 'tiempo real') {
+      this.node.schedule({ outputTime: T, output: T, loopStart: f.loopStart, loopEnd: f.loopEnd })
+    } else return false
+    this.announcedWrap = null
+    this.pushSeg(f, T)
+    // Pedir el bucle sin cortes para cuando A/B se queden quietos
+    const key = { a: f.loopStart, b: f.loopEnd, rate: cur.rate, semitones: this.semitones }
+    if (this.loopBuffer(key)) this.onLoopReady(keyOf(key))
+    return true
   }
 
   // ---------- Voces ----------
 
   /** Decide qué voz suena desde T para el segmento dado y la programa. */
   private route(seg: Segment, T: number) {
-    const ctx = this.ctx!, node = this.node!, sg = this.stretchGain!.gain
+    const node = this.node!, sg = this.stretchGain!.gain
+    const p = seg.input
+    const plain = isPlain(seg.rate, this.semitones)
+    const loop = seg.loopEnd - seg.loopStart >= MIN_LOOP
+    const loopBuf = seg.active && loop ? this.loopBuffer({ a: seg.loopStart, b: seg.loopEnd, rate: seg.rate, semitones: this.semitones }) : null
+    const useLoop = !!(loop && loopBuf && p < seg.loopEnd)
+    const useStretch = seg.active && !useLoop && !(plain && this.prerender)
+    // Al pasar al estirador sin saltar (coger A/B sonando el bucle precalculado), el
+    // estirador arranca en silencio y solo se le da paso cuando ya está asentado; mientras,
+    // sigue sonando la voz anterior, que en esos instantes es igual de válida.
+    const warm = useStretch && this.fade === SWAP_FADE && this.voice !== 'tiempo real' ? 0.12 : 0
     // Lo que estaba programado desde T deja paso a lo nuevo (con un fundido corto)
-    this.stopVoices(T)
+    this.stopVoices(T + warm)
+    this.liveLoop = null
     const stretchOn = (from: number, until?: number) => {
       node.schedule({ outputTime: from, output: from, active: true, input: seg.input, rate: seg.rate, semitones: this.semitones, loopStart: seg.loopStart, loopEnd: seg.loopEnd })
       sg.cancelScheduledValues(from)
       sg.setValueAtTime(0, from)
-      sg.linearRampToValueAtTime(1, from + FADE)
+      if (warm) sg.setValueAtTime(0, from + warm)
+      sg.linearRampToValueAtTime(1, from + warm + this.fade)
       if (until !== undefined) stretchOff(until)
     }
     const stretchOff = (from: number) => {
-      node.schedule({ outputTime: from, output: from, active: false })
-      sg.cancelScheduledValues(from)
-      sg.setValueAtTime(sg.value > 0 || from > ctx.currentTime ? 1 : 0, from)
-      sg.linearRampToValueAtTime(0, from + FADE)
+      // El estirador sigue sonando mientras baja su volumen y se apaga al acabar el fundido
+      // (apagarlo al empezar convertía el fundido en un corte).
+      const fade = this.fade
+      const wasOn = this.voice === 'tiempo real' || sg.value > 0
+      if (wasOn) {
+        node.schedule({ outputTime: from + fade, output: from + fade, active: false })
+        sg.cancelScheduledValues(from)
+        sg.setValueAtTime(1, from)
+        sg.linearRampToValueAtTime(0, from + fade)
+      } else {
+        node.schedule({ outputTime: from, output: from, active: false })
+        sg.cancelScheduledValues(from)
+        sg.setValueAtTime(0, from)
+      }
     }
 
     if (!seg.active) {
@@ -315,12 +381,7 @@ export class AudioEngine {
       this.voice = 'ninguna'
       return
     }
-    const p = seg.input
-    const plain = isPlain(seg.rate, this.semitones)
-    const loop = seg.loopEnd - seg.loopStart >= MIN_LOOP
-    const loopBuf = loop ? this.loopBuffer({ a: seg.loopStart, b: seg.loopEnd, rate: seg.rate, semitones: this.semitones }) : null
-
-    if (loop && loopBuf && p < seg.loopEnd) {
+    if (useLoop && loopBuf) {
       // El modelo de tiempo usa la duración exacta del búfer: el cabezal no se descuadra
       seg.voiceLoopEnd = seg.loopStart + loopBuf.duration * seg.rate
       if (p >= seg.loopStart) {
@@ -339,7 +400,9 @@ export class AudioEngine {
     } else if (plain && this.prerender) {
       // Audio original. Con bucle (aún sin empalme preparado): bucle nativo del navegador.
       stretchOff(T)
-      this.startVoice(this.audio!, T, p, false, undefined, loop && p < seg.loopEnd ? [seg.loopStart, seg.loopEnd] : undefined)
+      const native = loop && p < seg.loopEnd
+      const v = this.startVoice(this.audio!, T, p, false, undefined, native ? [seg.loopStart, seg.loopEnd] : undefined)
+      if (native) this.liveLoop = v
       this.voice = 'original'
     } else {
       stretchOn(T)
@@ -347,7 +410,7 @@ export class AudioEngine {
     }
   }
 
-  private startVoice(buffer: AudioBuffer, when: number, offset: number, loop: boolean, stopAt?: number, nativeLoop?: [number, number]) {
+  private startVoice(buffer: AudioBuffer, when: number, offset: number, loop: boolean, stopAt?: number, nativeLoop?: [number, number]): Voice {
     const ctx = this.ctx!
     const src = ctx.createBufferSource()
     src.buffer = buffer
@@ -359,7 +422,7 @@ export class AudioEngine {
     }
     const g = ctx.createGain()
     g.gain.setValueAtTime(0, when)
-    g.gain.linearRampToValueAtTime(1, when + FADE)
+    g.gain.linearRampToValueAtTime(1, when + this.fade)
     src.connect(g).connect(this.gain!)
     const off = loop ? offset % buffer.duration : offset
     src.start(when, Math.max(0, off))
@@ -370,14 +433,15 @@ export class AudioEngine {
     }
     if (stopAt !== undefined) this.fadeOut(v, stopAt)
     this.voices.push(v)
+    return v
   }
 
   private fadeOut(v: Voice, at: number) {
     v.gain.gain.cancelScheduledValues(at)
     v.gain.gain.setValueAtTime(1, at)
-    v.gain.gain.linearRampToValueAtTime(0, at + FADE)
+    v.gain.gain.linearRampToValueAtTime(0, at + this.fade)
     try {
-      v.src.stop(at + FADE)
+      v.src.stop(at + this.fade)
     } catch {
       /* ya parada */
     }
@@ -484,7 +548,9 @@ export class AudioEngine {
     if (keyOf({ a: cur.loopStart, b: cur.loopEnd, rate: cur.rate, semitones: this.semitones }) !== k) return
     // Re-programar desde T conservando los cambios futuros (p. ej. una subida del modo entrenar)
     const future = this.segs.filter((s) => s.output > T)
+    this.fade = SWAP_FADE
     this.route({ ...cur, input: this.inputAt(T), output: T }, T)
+    this.fade = FADE
     for (const f of future) this.route(f, f.output)
     this.emit()
   }
@@ -546,6 +612,18 @@ export class AudioEngine {
     const pos = this.position()
     const outside = pos < a || pos >= b
     const jump = enabled && (outside && (!wasEnabled || pos >= b))
+    if (!jump && enabled && wasEnabled) {
+      if (this.retargetLoop()) {
+        this.emit()
+        return
+      }
+      // Sigue sonando por el mismo sitio: solo cambia de voz, con fundido largo
+      this.fade = SWAP_FADE
+      this.apply(this.loopFields())
+      this.fade = FADE
+      this.emit()
+      return
+    }
     this.apply({ ...this.loopFields(), ...(jump ? { input: a } : {}) })
     this.emit()
   }

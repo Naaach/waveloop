@@ -4,6 +4,8 @@ import { player, setTuning, tuningCents, TUNING_PRESETS } from '../stores/player
 import RepeatButton from './RepeatButton.vue'
 import { m } from '../i18n'
 
+defineProps<{ flat?: boolean }>()
+
 const cents = computed(() => tuningCents())
 const changed = computed(() => Math.abs(cents.value) >= 0.05)
 const centsLabel = computed(() => {
@@ -27,9 +29,9 @@ const to = (v: number) => setTuning(player.tuningFrom, v)
 </script>
 
 <template>
-  <section class="plate" aria-labelledby="tune-h">
+  <section :class="{ plate: !flat }" aria-labelledby="tune-h">
     <div class="plate-head">
-      <h2 id="tune-h" class="legend">{{ m.tuning.title }}</h2>
+      <h2 id="tune-h" class="legend" :class="{ small: flat }">{{ m.tuning.title }}</h2>
       <span class="legend-note">{{ m.tuning.note }}</span>
     </div>
 
@@ -64,6 +66,9 @@ const to = (v: number) => setTuning(player.tuningFrom, v)
 </template>
 
 <style scoped>
+.legend.small {
+  font-size: 15px;
+}
 .pair {
   display: grid;
   grid-template-columns: 1fr 1fr;

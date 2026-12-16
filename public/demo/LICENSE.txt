@@ -1,0 +1,3 @@
+ejemplo.m4a — "Groove en La menor"
+Compuesta y sintetizada por código para WaveLoop (sin samples de terceros).
+Dedicada al dominio público (CC0 1.0): https://creativecommons.org/publicdomain/zero/1.0/

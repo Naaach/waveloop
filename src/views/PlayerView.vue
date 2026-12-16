@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { onBeforeUnmount, watch } from 'vue'
+import { onBeforeUnmount, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { ChevronLeft } from 'lucide-vue-next'
+import { ChevronLeft, SlidersHorizontal } from 'lucide-vue-next'
 import { player, openSong, closeSong } from '../stores/player'
 import { engine } from '../engine/AudioEngine'
 import { usePlayerShortcuts } from '../composables/useShortcuts'
@@ -9,13 +9,20 @@ import WaveformView from '../components/WaveformView.vue'
 import TransportBar from '../components/TransportBar.vue'
 import LoopPanel from '../components/LoopPanel.vue'
 import SpeedPanel from '../components/SpeedPanel.vue'
-import TuningPanel from '../components/TuningPanel.vue'
-import TrainingPanel from '../components/TrainingPanel.vue'
+import MoreSheet from '../components/MoreSheet.vue'
+import { track } from '../analytics'
+import MarkerSheet from '../components/MarkerSheet.vue'
 import SiteFooter from '../components/SiteFooter.vue'
 import { m } from '../i18n'
+import { ui } from '../stores/ui'
 
 const props = defineProps<{ id: string }>()
 const router = useRouter()
+const moreOpen = ref(false)
+function openMore() {
+  moreOpen.value = true
+  track('more-open')
+}
 
 watch(
   () => props.id,
@@ -51,12 +58,18 @@ usePlayerShortcuts()
       </div>
 
       <div class="panels">
-        <SpeedPanel class="p-speed" />
-        <LoopPanel class="p-loop" />
-        <TrainingPanel class="p-train" />
-        <TuningPanel class="p-tune" />
+        <SpeedPanel />
+        <LoopPanel />
       </div>
       <SiteFooter />
+      <!-- Botón flotante: siempre a mano, abajo a la derecha (donde llega el pulgar) -->
+      <Transition name="fab">
+        <button v-if="!moreOpen && ui.marker === null" class="fab" :aria-label="m.more.title" :title="m.more.title" @click="openMore">
+          <SlidersHorizontal /><span>{{ m.more.open }}</span>
+        </button>
+      </Transition>
+      <MoreSheet :open="moreOpen" @close="moreOpen = false" />
+      <MarkerSheet />
     </template>
   </div>
 </template>
@@ -65,7 +78,8 @@ usePlayerShortcuts()
 .player {
   max-width: 1180px;
   margin: 0 auto;
-  padding: max(6px, env(safe-area-inset-top)) 12px calc(28px + env(safe-area-inset-bottom));
+  /* abajo, sitio para el botón flotante */
+  padding: max(6px, env(safe-area-inset-top)) 12px calc(96px + env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -73,10 +87,57 @@ usePlayerShortcuts()
 .top {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   min-height: 44px;
 }
 .back {
   margin-left: -6px;
+}
+.fab {
+  position: fixed;
+  right: calc(16px + env(safe-area-inset-right));
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  z-index: 50;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 56px;
+  padding: 0 22px 0 18px;
+  border: none;
+  border-radius: 28px;
+  background: var(--ink);
+  color: var(--page);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 650;
+  font-variation-settings: 'wdth' 112;
+  cursor: pointer;
+  box-shadow: 0 10px 24px -8px rgba(0, 0, 0, 0.45), 0 2px 6px rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  transition: transform var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease);
+}
+.fab svg {
+  width: 22px;
+  height: 22px;
+}
+.fab:hover {
+  transform: translateY(-1px);
+}
+.fab:active {
+  transform: translateY(1px) scale(0.98);
+  box-shadow: 0 4px 12px -6px rgba(0, 0, 0, 0.45);
+}
+.fab:focus-visible {
+  outline: 3px solid var(--led);
+  outline-offset: 3px;
+}
+.fab-enter-active,
+.fab-leave-active {
+  transition: transform var(--t-base) var(--ease), opacity var(--t-base) linear;
+}
+.fab-enter-from,
+.fab-leave-to {
+  transform: translateY(16px) scale(0.9);
+  opacity: 0;
 }
 .shell {
   background: var(--shell);
@@ -134,19 +195,6 @@ usePlayerShortcuts()
 .panels {
   display: grid;
   gap: 14px;
-  grid-template-areas: 'speed' 'loop' 'train' 'tune';
-}
-.p-speed {
-  grid-area: speed;
-}
-.p-loop {
-  grid-area: loop;
-}
-.p-tune {
-  grid-area: tune;
-}
-.p-train {
-  grid-area: train;
 }
 @media (min-width: 920px) {
   .player {
@@ -157,9 +205,7 @@ usePlayerShortcuts()
     padding: 20px 20px 24px;
   }
   .panels {
-    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
-    grid-template-areas: 'loop speed' 'loop train' 'loop tune';
-    grid-template-rows: auto auto 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
     align-items: start;
   }
 }

@@ -1,6 +1,8 @@
 import { reactive } from 'vue'
 
 export const ui = reactive({
+  /** Hoja de ajuste fino abierta para A o B (null = cerrada). */
+  marker: null as 'a' | 'b' | null,
   toasts: [] as { id: number; text: string; action?: { label: string; run: () => void }; sticky?: boolean }[],
 })
 
