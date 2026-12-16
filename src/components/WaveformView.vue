@@ -34,6 +34,8 @@ let lastTs = 0
 let dirty = true
 let lastInteraction = 0
 let hoverX: number | null = null
+/** Ratón sobre la regla: se ilumina para indicar que ahí se marca un trozo. */
+let hoverRuler = false
 
 // ---------- Colores desde los tokens CSS ----------
 function readColors() {
@@ -159,6 +161,10 @@ function drawRuler(c: CanvasRenderingContext2D) {
   const t0 = v.start, t1 = viewport.end
   c.fillStyle = colors.win2
   c.fillRect(0, 0, W, RULER_H)
+  if (hoverRuler || mode === 'select') {
+    c.fillStyle = 'rgba(255, 255, 255, 0.07)'
+    c.fillRect(0, 0, W, RULER_H)
+  }
 
   const idx = stepIndexFor(v.pps)
   const major = STEPS[idx]
@@ -543,13 +549,17 @@ const pointers = new Map<number, { x: number; y: number; type: string }>()
 let primaryId = -1
 let startX = 0, startY = 0, lastX = 0, downTime = 0
 let dragX: number | null = null
-// Marcar un trozo arrastrando (ratón) o manteniendo pulsado y arrastrando (táctil)
+// Arrastrar la onda desplaza la canción (ratón y táctil, lo natural).
+// Marcar un trozo: arrastrar por la regla de tiempo (como en un editor de audio),
+// mantener pulsado y arrastrar sobre la onda, o Mayús + arrastrar con el ratón.
 const LONG_PRESS = 420 // ms
 let pressTimer: number | null = null
 let startHit: ReturnType<typeof hitTest> = 'wave'
 let selT0 = 0
 let selPrev: [number, number] = [0, 0]
 let armX = 0
+/** Mayús pulsada al empezar: el arrastre marca en vez de desplazar. */
+let shiftSelect = false
 function clearPress() {
   if (pressTimer !== null) clearTimeout(pressTimer)
   pressTimer = null
@@ -642,14 +652,15 @@ function onDown(e: PointerEvent) {
     // Agarrar no mueve nada: solo cuando el dedo se desplaza de verdad (evita
     // que un toque o el temblor del dedo cambie A/B).
     startHit = hit
+    shiftSelect = e.shiftKey && e.pointerType === 'mouse'
     if (hit === 'a' || hit === 'b') {
       mode = 'markerPending'
       which = hit
     } else if (hit === 'band') mode = 'bandPending'
     else {
       mode = 'pending'
-      // Táctil: mantener pulsado sobre la onda prepara el marcado de un trozo
-      if (e.pointerType !== 'mouse' && hit === 'wave' && audioData.peaks) {
+      // Mantener pulsado sobre la onda prepara el marcado de un trozo (ratón y táctil)
+      if (hit === 'wave' && !shiftSelect && audioData.peaks) {
         clearPress()
         pressTimer = window.setTimeout(() => {
           pressTimer = null
@@ -687,8 +698,11 @@ function onMove(e: PointerEvent) {
   if (!pointers.has(e.pointerId)) {
     if (e.pointerType === 'mouse') {
       hoverX = x
+      hoverRuler = hitTest(x, y, false) === 'ruler'
       const hit = hitTest(x, y, false)
-      cv.value!.style.cursor = hit === 'a' || hit === 'b' ? 'ew-resize' : hit === 'band' || hit === 'ruler' ? 'grab' : 'crosshair'
+      // Regla: marcar (cruz). Onda: mano para desplazar (cruz con Mayús). Selectores: flechas.
+      cv.value!.style.cursor =
+        hit === 'a' || hit === 'b' ? 'ew-resize' : hit === 'band' ? 'grab' : hit === 'ruler' || e.shiftKey ? 'crosshair' : 'grab'
       dirty = true
     }
     return
@@ -699,8 +713,8 @@ function onMove(e: PointerEvent) {
   const dragSlop = e.pointerType === 'mouse' ? 3 : 8
   if (mode === 'pending' && Math.abs(x - startX) > slop) {
     clearPress()
-    // Ratón sobre la onda: arrastrar marca un trozo. Táctil o sobre la regla: desplaza.
-    if (e.pointerType === 'mouse' && startHit === 'wave' && audioData.peaks) {
+    // Desde la regla (o con Mayús) se marca un trozo; desde la onda se desplaza.
+    if ((startHit === 'ruler' || (shiftSelect && startHit === 'wave')) && audioData.peaks) {
       mode = 'select'
       selT0 = viewport.pxToTime(startX)
       selPrev = [player.a, player.b]
@@ -726,6 +740,7 @@ function onMove(e: PointerEvent) {
     edgeArmed = x > 40 && x < W - 40
   }
   if (mode === 'pan' && e.pointerId === primaryId) {
+    if (e.pointerType === 'mouse') cv.value!.style.cursor = 'grabbing'
     viewport.panPx(-(x - lastX))
     lastX = x
   } else if (mode === 'select' && e.pointerId === primaryId) {
@@ -837,6 +852,7 @@ function onCancel(e: PointerEvent) {
 
 function onLeave() {
   hoverX = null
+  hoverRuler = false
   dirty = true
 }
 
