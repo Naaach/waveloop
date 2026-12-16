@@ -10,5 +10,17 @@
 /manifest.webmanifest
   Cache-Control: no-cache
 
-/og.png
+/og.jpg
   Cache-Control: public, max-age=86400
+
+/og-en.jpg
+  Cache-Control: public, max-age=86400
+
+/screens/*
+  Cache-Control: public, max-age=86400
+
+/como-funciona
+  Cache-Control: no-cache
+
+/how-it-works
+  Cache-Control: no-cache

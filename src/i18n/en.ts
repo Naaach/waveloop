@@ -28,7 +28,13 @@ export const en: Messages = {
     loopsFile: 'Loops file',
     loopsFileHint: 'To keep a copy or move your loops to another device (no audio).',
   },
+  seo: {
+    homeTitle: 'WaveLoop: A/B loops and slow down music without changing pitch',
+    homeDescription:
+      'Mark part of a song, loop it seamlessly and slow it down without changing the pitch. Free, no account, and your songs never leave your device.',
+  },
   footer: {
+    guide: 'How it works',
     settings: 'Settings',
     shortcuts: 'Keyboard shortcuts',
     legal: 'Legal & privacy',

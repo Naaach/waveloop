@@ -3,35 +3,47 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>WaveLoop: bucles A/B y velocidad sin cambiar el tono para practicar música</title>
+    <meta name="description" content="Marca un trozo de la canción, repítelo sin cortes y bájale la velocidad sin cambiar el tono. Gratis, sin cuenta y sin subir tus canciones: todo pasa en tu dispositivo." />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <link rel="canonical" href="https://waveloop.nachodiaz.es/" />
+    <meta name="author" content="Nacho Díaz" />
     <meta name="theme-color" content="#f2f2f0" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#171718" media="(prefers-color-scheme: dark)" />
-    <meta name="description" content="Marca un trozo de la canción, repítelo sin cortes y bájale la velocidad manteniendo el tono. Todo en tu dispositivo, sin subir nada." />
+    <meta name="color-scheme" content="light dark" />
     <!-- Al compartir el enlace (WhatsApp, Telegram, X, LinkedIn, Slack…) -->
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="WaveLoop" />
     <meta property="og:url" content="https://waveloop.nachodiaz.es/" />
-    <meta property="og:title" content="WaveLoop: practica en bucle, más lento y sin cambiar el tono" />
-    <meta property="og:description" content="Marca un trozo de la canción, repítelo sin cortes y bájale la velocidad manteniendo el tono. Gratis, sin cuenta y sin subir tus canciones: todo pasa en tu dispositivo." />
-    <meta property="og:image" content="https://waveloop.nachodiaz.es/og.png" />
-    <meta property="og:image:type" content="image/png" />
+    <meta property="og:title" content="WaveLoop: bucles A/B y velocidad sin cambiar el tono para practicar música" />
+    <meta property="og:description" content="Marca un trozo de la canción, repítelo sin cortes y bájale la velocidad sin cambiar el tono. Gratis, sin cuenta y sin subir tus canciones: todo pasa en tu dispositivo." />
+    <meta property="og:image" content="https://waveloop.nachodiaz.es/og.jpg" />
+    <meta property="og:image:type" content="image/jpeg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="WaveLoop: onda de una canción con un bucle marcado entre A y B" />
+    <meta property="og:image:alt" content="Captura de WaveLoop: la onda de una canción con un bucle marcado entre A y B" />
     <meta property="og:locale" content="es_ES" />
     <meta property="og:locale:alternate" content="en_GB" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="WaveLoop: practica en bucle, más lento y sin cambiar el tono" />
-    <meta name="twitter:description" content="Marca un trozo, repítelo sin cortes y bájale la velocidad manteniendo el tono. Todo en tu dispositivo." />
-    <meta name="twitter:image" content="https://waveloop.nachodiaz.es/og.png" />
-    <meta name="twitter:image:alt" content="WaveLoop: onda de una canción con un bucle marcado entre A y B" />
+    <meta name="twitter:title" content="WaveLoop: bucles A/B y velocidad sin cambiar el tono para practicar música" />
+    <meta name="twitter:description" content="Marca un trozo de la canción, repítelo sin cortes y bájale la velocidad sin cambiar el tono. Gratis, sin cuenta y sin subir tus canciones: todo pasa en tu dispositivo." />
+    <meta name="twitter:image" content="https://waveloop.nachodiaz.es/og.jpg" />
+    <meta name="twitter:image:alt" content="Captura de WaveLoop: la onda de una canción con un bucle marcado entre A y B" />
     <meta name="application-name" content="WaveLoop" />
     <meta name="apple-mobile-web-app-title" content="WaveLoop" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <title>WaveLoop</title>
+    <!-- Texto estático para buscadores y lectores sin JavaScript; con JavaScript la app lo sustituye al arrancar -->
+    <script>document.documentElement.classList.add('js')</script>
+    <style>
+      .js .seo-static { display: none }
+      .seo-static { max-width: 680px; margin: 40px auto; padding: 0 20px; font: 17px/1.6 system-ui, sans-serif; color: #1d1d1e }
+      .seo-static h1 { font-size: 34px; line-height: 1.15 }
+      .seo-static h2 { font-size: 20px; margin-top: 28px }
+    </style>
   </head>
   <body>
-    <div id="app"></div>
+    <div id="app"><!--seo-static--></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

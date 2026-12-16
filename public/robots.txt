@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /song/
+
+Sitemap: https://waveloop.nachodiaz.es/sitemap.xml

@@ -27,7 +27,13 @@ export const es = {
     loopsFile: 'Archivo de bucles',
     loopsFileHint: 'Para guardar una copia o pasar los bucles a otro dispositivo (sin el audio).',
   },
+  seo: {
+    homeTitle: 'WaveLoop: bucles A/B y velocidad sin cambiar el tono para practicar música',
+    homeDescription:
+      'Marca un trozo de la canción, repítelo sin cortes y bájale la velocidad sin cambiar el tono. Gratis, sin cuenta y sin subir tus canciones: todo pasa en tu dispositivo.',
+  },
   footer: {
+    guide: 'Cómo funciona',
     settings: 'Ajustes',
     shortcuts: 'Atajos de teclado',
     legal: 'Aviso legal y privacidad',

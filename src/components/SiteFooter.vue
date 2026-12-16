@@ -3,11 +3,14 @@ import { RouterLink } from 'vue-router'
 import { LEGAL } from '../legal'
 import { m } from '../i18n'
 import LangSwitch from './LangSwitch.vue'
+import { GUIDES } from '../guide'
+import { settings } from '../stores/settings'
 </script>
 
 <template>
   <footer class="footer">
     <nav class="links" :aria-label="m.footer.settings">
+      <RouterLink :to="GUIDES[settings.locale].path">{{ m.footer.guide }}</RouterLink>
       <RouterLink to="/ajustes">{{ m.footer.settings }}</RouterLink>
       <RouterLink to="/atajos">{{ m.footer.shortcuts }}</RouterLink>
       <RouterLink to="/legal">{{ m.footer.legal }}</RouterLink>
