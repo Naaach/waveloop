@@ -14,6 +14,7 @@ import { track } from '../analytics'
 import MarkerSheet from '../components/MarkerSheet.vue'
 import SiteFooter from '../components/SiteFooter.vue'
 import { m } from '../i18n'
+import { ui } from '../stores/ui'
 
 const props = defineProps<{ id: string }>()
 const router = useRouter()
@@ -36,7 +37,6 @@ usePlayerShortcuts()
   <div class="player">
     <header class="top">
       <button class="flat back" :aria-label="m.player.backToSongs" @click="router.push('/')"><ChevronLeft /> {{ m.player.songs }}</button>
-      <button v-if="player.status !== 'error'" class="key small" :aria-label="m.more.title" @click="openMore"><SlidersHorizontal /> {{ m.more.open }}</button>
     </header>
 
     <div v-if="player.status === 'error'" class="plate error">
@@ -62,6 +62,12 @@ usePlayerShortcuts()
         <LoopPanel />
       </div>
       <SiteFooter />
+      <!-- Botón flotante: siempre a mano, abajo a la derecha (donde llega el pulgar) -->
+      <Transition name="fab">
+        <button v-if="!moreOpen && ui.marker === null" class="fab" :aria-label="m.more.title" :title="m.more.title" @click="openMore">
+          <SlidersHorizontal /><span>{{ m.more.open }}</span>
+        </button>
+      </Transition>
       <MoreSheet :open="moreOpen" @close="moreOpen = false" />
       <MarkerSheet />
     </template>
@@ -72,7 +78,8 @@ usePlayerShortcuts()
 .player {
   max-width: 1180px;
   margin: 0 auto;
-  padding: max(6px, env(safe-area-inset-top)) 12px calc(28px + env(safe-area-inset-bottom));
+  /* abajo, sitio para el botón flotante */
+  padding: max(6px, env(safe-area-inset-top)) 12px calc(96px + env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -85,6 +92,52 @@ usePlayerShortcuts()
 }
 .back {
   margin-left: -6px;
+}
+.fab {
+  position: fixed;
+  right: calc(16px + env(safe-area-inset-right));
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  z-index: 50;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 56px;
+  padding: 0 22px 0 18px;
+  border: none;
+  border-radius: 28px;
+  background: var(--ink);
+  color: var(--page);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 650;
+  font-variation-settings: 'wdth' 112;
+  cursor: pointer;
+  box-shadow: 0 10px 24px -8px rgba(0, 0, 0, 0.45), 0 2px 6px rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  transition: transform var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease);
+}
+.fab svg {
+  width: 22px;
+  height: 22px;
+}
+.fab:hover {
+  transform: translateY(-1px);
+}
+.fab:active {
+  transform: translateY(1px) scale(0.98);
+  box-shadow: 0 4px 12px -6px rgba(0, 0, 0, 0.45);
+}
+.fab:focus-visible {
+  outline: 3px solid var(--led);
+  outline-offset: 3px;
+}
+.fab-enter-active,
+.fab-leave-active {
+  transition: transform var(--t-base) var(--ease), opacity var(--t-base) linear;
+}
+.fab-enter-from,
+.fab-leave-to {
+  transform: translateY(16px) scale(0.9);
+  opacity: 0;
 }
 .shell {
   background: var(--shell);

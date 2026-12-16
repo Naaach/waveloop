@@ -80,6 +80,7 @@ export const es = {
     fitAllTitle: 'Ver toda la canción (Mayús+Z)',
     follow: 'Seguir',
     followTitle: 'La vista sigue al cabezal',
+    rulerHint: 'Arrastra para marcar un trozo',
     hintMouse: 'Arrastra por la regla de tiempo (la franja de arriba) para marcar el trozo que quieres repetir. Arrastrando la onda te mueves por la canción.',
     hintTouch: 'Mantén pulsado y arrastra sobre la onda para marcar el trozo que quieres repetir.',
     hintClose: 'Entendido',

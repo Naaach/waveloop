@@ -81,6 +81,7 @@ export const en: Messages = {
     fitAllTitle: 'Show the whole song (Shift+Z)',
     follow: 'Follow',
     followTitle: 'The view follows the playhead',
+    rulerHint: 'Drag to mark a section',
     hintMouse: 'Drag along the time ruler (the strip at the top) to mark the part you want to repeat. Dragging the waveform moves through the song.',
     hintTouch: 'Press and hold, then drag across the waveform to mark the part you want to repeat.',
     hintClose: 'Got it',

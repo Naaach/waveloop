@@ -387,7 +387,8 @@ function draw() {
         c.globalAlpha = 0.6
         c.fillRect(crisp(hoverX) - 0.5, RULER_H, 1, waveBottom() - RULER_H)
         c.globalAlpha = 1
-        const label = formatTime(th, 3)
+        // En la regla, la etiqueta dice también qué se hace ahí (sin necesidad de tutorial)
+        const label = hoverRuler ? `${formatTime(th, 3)}   ${m.value.wave.rulerHint}` : formatTime(th, 3)
         c.font = '600 11px ' + colors.font
         const w = c.measureText(label).width + 10
         const lx = Math.min(Math.max(hoverX - w / 2, 2), W - w - 2)
