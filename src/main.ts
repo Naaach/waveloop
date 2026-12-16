@@ -10,6 +10,7 @@ import GuideView from './views/GuideView.vue'
 import { settings } from './stores/settings'
 import { GUIDES } from './guide'
 import { guideAlternates, setHead } from './seo'
+import { trackPage } from './analytics'
 import './stores/settings'
 import { watch } from 'vue'
 import { m } from './i18n'
@@ -69,7 +70,10 @@ function updateHead() {
     })
   }
 }
-router.afterEach(updateHead)
+router.afterEach((to) => {
+  updateHead()
+  trackPage(to.path, document.title)
+})
 watch(m, updateHead)
 
 createApp(App).use(router).mount('#app')

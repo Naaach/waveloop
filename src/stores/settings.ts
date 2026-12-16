@@ -11,6 +11,8 @@ export interface Settings {
   snapByDefault: boolean
   /** Ya se ha visto la pista de «arrastra sobre la onda». */
   seenHint: boolean
+  /** Estadísticas de uso anónimas (Umami, sin cookies). */
+  analytics: boolean
 }
 
 const DEFAULTS: Settings = {
@@ -22,6 +24,7 @@ const DEFAULTS: Settings = {
   followByDefault: true,
   snapByDefault: true,
   seenHint: false,
+  analytics: true,
 }
 const KEY = 'waveloop.settings'
 

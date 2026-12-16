@@ -41,8 +41,14 @@ import { m } from '../i18n'
     </section>
 
     <section>
-      <h2>{{ m.legal.noTrackingTitle }}</h2>
-      <p>{{ m.legal.noTracking }}</p>
+      <h2>{{ m.legal.analyticsTitle }}</h2>
+      <p>{{ m.legal.analytics1 }}</p>
+      <p>{{ m.legal.analytics2 }}</p>
+      <p>
+        {{ m.legal.analytics3 }} <RouterLink to="/ajustes">{{ m.legal.analyticsLink }}</RouterLink>{{ m.legal.analytics4 }}
+        <a href="https://umami.is/privacy" target="_blank" rel="noopener">{{ m.legal.analyticsPolicy }}</a>.
+      </p>
+      <p>{{ m.legal.noCookies }}</p>
     </section>
 
     <section>

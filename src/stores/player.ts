@@ -9,6 +9,7 @@ import { buildLoopFile, parseLoopFile, safeFileName, shareOrDownload } from '../
 import { toast, ui } from './ui'
 import { settings } from './settings'
 import { t } from '../i18n'
+import { minutesBucket, track } from '../analytics'
 
 export const LOOP_COLORS = ['#0e8f86', '#c2571e', '#6a5acd', '#c43d7a', '#3d7cc4', '#8a8f1e']
 export const SPEED_STEPS = [100, 90, 80, 70, 60, 50]
@@ -82,8 +83,10 @@ export async function openSong(id: string) {
   if (!meta || !blob) {
     player.status = 'error'
     player.error = 'notFound'
+    track('song-error', { reason: 'notFound' })
     return
   }
+  playedThisOpen = false
   player.song = meta
   player.status = 'loading'
   player.error = ''
@@ -120,7 +123,16 @@ export async function openSong(id: string) {
     console.error(err)
     player.status = 'error'
     player.error = 'decode'
+    track('song-error', { reason: 'decode', format: (meta.fileName.split('.').pop() ?? '').toLowerCase().slice(0, 8) })
   }
+}
+
+/** Primera reproducción desde que se abrió la canción (una por apertura). */
+let playedThisOpen = false
+function notePlay() {
+  if (playedThisOpen || !engine.playing) return
+  playedThisOpen = true
+  track('song-first-play', { minutes: minutesBucket(player.duration) })
 }
 
 function applyState(st: SongState | undefined, duration: number) {
@@ -172,6 +184,7 @@ export function closeSong() {
 export function togglePlay() {
   if (player.status !== 'ready') return
   engine.toggle()
+  notePlay()
 }
 export function seek(t: number) {
   engine.seek(t)
@@ -244,11 +257,13 @@ export function playSelection(a: number, b: number) {
   commitMarkers('both')
   engine.setLoop(player.a, player.b, true)
   engine.play(player.a)
+  notePlay()
   player.position = engine.position()
   scheduleSave()
 }
 
 export function setLoopEnabled(on: boolean) {
+  track('loop-toggle', { on })
   if (!on && training.active) {
     stopTraining()
     toast(t().training.stoppedNeedsLoop)
@@ -278,6 +293,7 @@ export async function newLoop(name?: string) {
   player.loops.push(loop)
   player.activeLoopId = loop.id
   scheduleSave()
+  track('loop-save', { total: player.loops.length, named: !!name?.trim() })
 }
 
 const EPS = 0.0005
@@ -295,6 +311,7 @@ export async function saveActiveLoop() {
   l.b = player.b
   await store.putLoop({ ...l })
   toast(t().loops.saved(l.name))
+  track('loop-update')
 }
 
 /** Vuelve a poner A y B como están guardados en el bucle activo. */
@@ -304,6 +321,7 @@ export function revertActiveLoop() {
   setMarkers(l.a, l.b)
   viewport.zoomTo(l.a, l.b)
   scheduleSave()
+  track('loop-revert')
 }
 
 function activate(loop: Loop) {
@@ -329,6 +347,7 @@ export function selectLoop(id: string) {
     if (cur && !confirm(t().loops.discardConfirm(cur.name, loop.name))) return
   }
   activate(loop)
+  track('loop-switch', { total: player.loops.length })
 }
 
 export async function renameLoop(id: string, name: string) {
@@ -336,6 +355,7 @@ export async function renameLoop(id: string, name: string) {
   if (!loop || !name.trim()) return
   loop.name = name.trim()
   await store.putLoop({ ...loop })
+  track('loop-rename')
 }
 
 export async function recolorLoop(id: string) {
@@ -347,6 +367,7 @@ export async function recolorLoop(id: string) {
 
 export async function removeLoop(id: string) {
   await store.deleteLoop(id)
+  track('loop-delete')
   const i = player.loops.findIndex((l) => l.id === id)
   player.loops = player.loops.filter((l) => l.id !== id)
   if (player.activeLoopId === id) {
@@ -376,6 +397,7 @@ export async function exportLoops() {
   }
   const file = buildLoopFile(player.song, player.loops, player.rate, { fromHz: player.tuningFrom, toHz: player.tuningTo })
   await shareOrDownload(safeFileName(player.song.title), JSON.stringify(file, null, 2))
+  track('loops-export', { count: player.loops.length })
 }
 
 export async function importLoops(file: File) {
@@ -415,8 +437,10 @@ export async function importLoops(file: File) {
       added++
     }
     toast(t().loops.imported(added, dropped))
+    track('loops-import', { ok: true, count: added })
   } catch (e) {
     toast((e as Error).message)
+    track('loops-import', { ok: false, count: 0 })
   }
 }
 
@@ -470,7 +494,9 @@ export function startTraining(fromPct?: number) {
   training.active = true
   engine.setLoop(player.a, player.b, true)
   engine.play(player.a)
+  notePlay()
   prepareNextStep()
+  track('auto-speed-start', { from: start, step: training.stepPct, every: training.every, target: training.targetPct })
 }
 
 /** Precalcula de antemano el bucle a la siguiente velocidad del plan (sin cortes al subir). */
@@ -480,6 +506,7 @@ function prepareNextStep() {
 }
 
 export function stopTraining() {
+  if (training.active) track('auto-speed-stop', { at: Math.round(engine.rate * 100) })
   training.active = false
   training.pendingPct = null
 }
@@ -509,6 +536,7 @@ engine.onWrap(() => {
       training.active = false
       training.finished = true
       toast(t().training.goal(pct))
+      track('auto-speed-finish', { loops: training.total })
     }
   } else {
     training.pendingPct = null
@@ -522,7 +550,14 @@ export function setTuning(fromHz: number, toHz: number) {
   player.tuningTo = clamp(toHz)
   engine.setTuning(player.tuningFrom, player.tuningTo)
   scheduleSave()
+  // Una sola vez cuando deja de tocarse (los campos cambian con cada tecla)
+  if (tuningTimer !== null) clearTimeout(tuningTimer)
+  tuningTimer = window.setTimeout(() => {
+    tuningTimer = null
+    track('tuning-change', { hz: player.tuningTo, from: player.tuningFrom })
+  }, 1500)
 }
+let tuningTimer: number | null = null
 
 export function tuningCents() {
   return 1200 * Math.log2(player.tuningTo / player.tuningFrom)

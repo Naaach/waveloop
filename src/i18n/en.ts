@@ -219,7 +219,7 @@ export const en: Messages = {
     snap: 'Avoid clicks when jumping from B to A',
     snapHint: 'When you let go of A or B, they snap to the nearest zero crossing (5 ms at most) so the jump doesn’t click.',
     storage: 'Storage',
-    storageIntro: 'Everything is stored on this device, inside the browser. Nothing is uploaded.',
+    storageIntro: 'Everything is stored on this device, inside the browser. Your songs are never uploaded.',
     songs: (n: number) => `${n} ${plural(n, 'song', 'songs')}`,
     usage: (used: string, quota: string) => `${used} used of ${quota} available`,
     usageUnknown: 'This browser doesn’t report it.',
@@ -240,6 +240,8 @@ export const en: Messages = {
     deletedAll: 'Songs and loops deleted from this device.',
     about: 'About',
     aboutHint: 'Works offline. When there’s a new version, a notice appears so you can reload.',
+    analytics: 'Anonymous statistics',
+    analyticsHint: 'Counts which features are used to improve the app. No cookies, never your songs or their names.',
     checkUpdate: 'Check',
     updateDevOnly: 'Automatic updates only work on the published version.',
     updateFound: 'There’s a new version: the reload notice will appear.',
@@ -301,7 +303,7 @@ export const en: Messages = {
   legal: {
     title: 'Legal & privacy',
     leadStrong: 'Your songs aren’t uploaded anywhere.',
-    lead: 'They’re stored and processed on this device, inside the browser. WaveLoop has no accounts, no analytics and no tracking cookies.',
+    lead: 'They’re stored and processed on this device, inside the browser. WaveLoop has no accounts and no cookies; it only counts anonymously which features are used, and you can turn that off.',
     summary: 'In short:',
     whoTitle: 'Who’s behind it',
     who: (owner: string) => `WaveLoop is a project by ${owner}`,
@@ -318,14 +320,22 @@ export const en: Messages = {
       ['Songs:', 'the audio file and its name.'],
       ['Loops:', 'name, position of A and B, and order.'],
       ['Each song’s state:', 'speed, tuning, last position, zoom and the practice plan.'],
-      ['Settings:', 'language, theme, motion, skip and playback preferences.'],
+      ['Settings:', 'language, theme, motion, skip and playback preferences, and whether you send anonymous statistics.'],
     ],
     delete1: 'You can delete a song (with its loops) from the list, or everything at once in',
     deleteLink: 'Settings › Storage',
     delete2: '. Everything is also removed if you clear this site’s data in your browser settings.',
-    noTrackingTitle: 'No accounts, no analytics, no tracking cookies',
-    noTracking:
-      'WaveLoop doesn’t ask you to sign up, doesn’t use analytics or advertising tools and doesn’t set tracking cookies. The browser’s local storage is used only to make the app work (keeping your songs, loops and settings), so no consent is needed for it.',
+    analyticsTitle: 'Anonymous usage statistics',
+    analytics1:
+      'To learn which parts of the app are used and improve them, WaveLoop sends anonymous statistics to Umami, a cookie-free analytics tool. It sends the page you open (song pages without saying which song) and actions such as “a loop was saved” or “speed changed to 80 %”, with general details like the file format or a rounded duration.',
+    analytics2:
+      'Your songs, their names and your loop names are never sent. Umami sets no cookies and doesn’t store your IP address in the statistics: it uses it in passing to count unique visits and the approximate country. Counting only happens on waveloop.nachodiaz.es. There are no ads and no data is shared with third parties for other purposes.',
+    analytics3: 'You can turn it off at any time in',
+    analyticsLink: 'Settings › About',
+    analytics4: '. More information in',
+    analyticsPolicy: 'Umami’s privacy policy',
+    noCookies:
+      'WaveLoop doesn’t ask you to sign up and sets no cookies. The browser’s local storage is used only to make the app work (keeping your songs, loops and settings, including your choice about statistics).',
     hostingTitle: 'Hosting',
     hosting1:
       'The app is served from Cloudflare Pages. When you open it, as with any website, Cloudflare processes technical connection data (such as your IP address and browser type) to deliver and protect it. See their',
@@ -339,6 +349,6 @@ export const en: Messages = {
     terms:
       'The app is provided as is, without guarantee of uninterrupted operation. Back up the loops you care about with “Export loops”: if the browser frees up space or you clear its data, they’re gone. The design, code and the WaveLoop name belong to their owner. Spanish law applies.',
     updated: (d: string) => `Last updated: ${d}.`,
-    date: '15 December 2026',
+    date: '16 December 2026',
   },
 }

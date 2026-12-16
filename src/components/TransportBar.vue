@@ -7,6 +7,12 @@ import TapeReel from './TapeReel.vue'
 import { settings } from '../stores/settings'
 import { m } from '../i18n'
 import { ui } from '../stores/ui'
+import { track } from '../analytics'
+
+function openMarker(k: 'a' | 'b') {
+  ui.marker = k
+  track('marker-fine', { marker: k, from: 'counter' })
+}
 
 const editing = ref(false)
 const draft = ref('')
@@ -48,8 +54,8 @@ function commit() {
           <span v-for="(c, i) in chars" :key="i" :class="/\d/.test(c) ? 'cell' : 'sep'">{{ c }}</span>
         </button>
         <div class="ab tnum">
-          <button class="ab-btn" :title="m.marker.open('A')" @click="ui.marker = 'a'"><b class="tag solid">A</b>{{ formatTime(player.a) }}</button>
-          <button class="ab-btn" :title="m.marker.open('B')" @click="ui.marker = 'b'"><b class="tag">B</b>{{ formatTime(player.b) }}</button>
+          <button class="ab-btn" :title="m.marker.open('A')" @click="openMarker('a')"><b class="tag solid">A</b>{{ formatTime(player.a) }}</button>
+          <button class="ab-btn" :title="m.marker.open('B')" @click="openMarker('b')"><b class="tag">B</b>{{ formatTime(player.b) }}</button>
         </div>
       </div>
       <TapeReel :fill="progress" :spinning="player.playing" :rate="player.rate" />

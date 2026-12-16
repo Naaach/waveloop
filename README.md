@@ -44,6 +44,16 @@ Al compartir el enlace, `index.html` trae las etiquetas Open Graph y de X/Twitte
 
 `public/_headers` ya configura la caché (assets inmutables, `index.html` y `sw.js` sin caché). Las rutas tipo `/song/…` funcionan sin configurar nada: Pages sirve `index.html` cuando no hay `404.html`.
 
+## Estadísticas (Umami)
+
+El script de Umami se carga con `defer` en `index.html`, solo cuenta en `waveloop.nachodiaz.es` (`data-domains`) y no envía nada por su cuenta (`data-auto-track="false"`). Las páginas y los eventos salen de `src/analytics.ts`, que tiene la lista completa de eventos con sus datos. Normas:
+
+- `/song/<id>` se envía como `/song`; nunca se mandan nombres de canciones, de bucles ni de archivos.
+- Los controles que cambian muchas veces seguidas (velocidad con −/+ o flechas, afinación) se cuentan una vez, con el valor final.
+- Se puede desactivar en Ajustes › Acerca de; entonces no se envía nada. El aviso legal lo explica.
+
+Eventos para el panel de Umami: `song-add`, `song-error`, `song-first-play`, `loop-mark`, `loop-save`, `loop-update`, `loop-revert`, `loop-switch`, `loop-rename`, `loop-delete`, `loop-toggle`, `loops-export`, `loops-import`, `marker-fine`, `speed-change`, `auto-speed-start`, `auto-speed-stop`, `auto-speed-finish`, `tuning-change`, `more-open`, `shortcut`, `zoom-loop`, `guide-cta`, `outbound`, `language-change`, `theme-change`, `setting-change`, `library-export`, `data-delete`, `app-installed`, `app-update`.
+
 ## Atajos (escritorio)
 
 Dentro de la app, en Atajos de teclado (o pulsando `?`). Resumen: `Espacio` reproducir/pausa · `I`/`O` A/B en el cursor · `L` repetir A–B · `Intro` ir a A · `←/→` saltar · `↑/↓` velocidad ±1 % (`Mayús` ±5 %) · `0` 100 % · `+`/`−` zoom · `Z` ver bucle · `Mayús+Z` ver todo

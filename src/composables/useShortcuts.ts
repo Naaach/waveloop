@@ -2,7 +2,13 @@ import { onBeforeUnmount, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { settings } from '../stores/settings'
 import { engine } from '../engine/AudioEngine'
-import { player, togglePlay, skip, goToA, toggleLoop, markerHere, nudge, setRatePct, viewport, scheduleSave } from '../stores/player'
+import { player, togglePlay, skip, goToA, toggleLoop, markerHere, nudge, setRatePct as applyPct, viewport, scheduleSave } from '../stores/player'
+import { trackOnce, trackSettled } from '../analytics'
+
+function setRatePct(v: number) {
+  applyPct(v)
+  trackSettled('speed', 'speed-change', () => ({ pct: Math.round(player.rate * 100), via: 'keyboard' }))
+}
 
 /** Atajos de teclado del reproductor (SPEC §7.3). */
 export function usePlayerShortcuts() {
@@ -47,6 +53,7 @@ export function usePlayerShortcuts() {
     }
     if (handled) {
       e.preventDefault()
+      trackOnce(`key:${e.key}`, 'shortcut', { key: e.key })
       return
     }
     handled = true
@@ -92,7 +99,10 @@ export function usePlayerShortcuts() {
       default:
         handled = false
     }
-    if (handled) e.preventDefault()
+    if (handled) {
+      e.preventDefault()
+      trackOnce(`key:${e.code}${e.shiftKey ? '+shift' : ''}`, 'shortcut', { key: `${e.shiftKey ? 'Shift+' : ''}${e.code}` })
+    }
   }
   function centerPx() {
     const x = viewport.timeToPx(engine.position())

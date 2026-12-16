@@ -218,7 +218,7 @@ export const es = {
     snap: 'Evitar clics en el salto de B a A',
     snapHint: 'Al soltar A o B los ajusta al cruce por cero más cercano (como mucho 5 ms) para que el salto no haga clic.',
     storage: 'Almacenamiento',
-    storageIntro: 'Todo se guarda en este dispositivo, dentro del navegador. Nada se sube a internet.',
+    storageIntro: 'Todo se guarda en este dispositivo, dentro del navegador. Tus canciones no se suben a internet.',
     songs: (n: number) => `${n} ${plural(n, 'canción', 'canciones')}`,
     usage: (used: string, quota: string) => `${used} usados de ${quota} disponibles`,
     usageUnknown: 'No se puede consultar en este navegador.',
@@ -239,6 +239,8 @@ export const es = {
     deletedAll: 'Canciones y bucles borrados de este dispositivo.',
     about: 'Acerca de',
     aboutHint: 'Funciona sin conexión. Cuando hay versión nueva, aparece un aviso para recargar.',
+    analytics: 'Estadísticas anónimas',
+    analyticsHint: 'Cuenta qué funciones se usan para mejorar la app. Sin cookies, sin tus canciones ni sus nombres.',
     checkUpdate: 'Buscar',
     updateDevOnly: 'Las actualizaciones automáticas solo funcionan en la versión publicada.',
     updateFound: 'Hay una versión nueva: aparecerá el aviso para recargar.',
@@ -300,7 +302,7 @@ export const es = {
   legal: {
     title: 'Aviso legal y privacidad',
     leadStrong: 'Tus canciones no se suben a ningún sitio.',
-    lead: 'Se guardan y se procesan en este dispositivo, dentro del navegador. WaveLoop no tiene cuentas, ni analítica, ni cookies de seguimiento.',
+    lead: 'Se guardan y se procesan en este dispositivo, dentro del navegador. WaveLoop no tiene cuentas ni cookies; solo cuenta de forma anónima qué funciones se usan, y puedes desactivarlo.',
     summary: 'Resumen:',
     whoTitle: 'Quién está detrás',
     who: (owner: string) => `WaveLoop es un proyecto de ${owner}`,
@@ -317,14 +319,22 @@ export const es = {
       ['Canciones:', 'el archivo de audio y su nombre.'],
       ['Bucles:', 'nombre, posición de A y B y orden.'],
       ['Estado de cada canción:', 'velocidad, afinación, última posición, zoom y el plan de entrenamiento.'],
-      ['Ajustes:', 'idioma, tema, movimiento, saltos y preferencias de reproducción.'],
+      ['Ajustes:', 'idioma, tema, movimiento, saltos, preferencias de reproducción y si envías estadísticas anónimas.'],
     ] as [string, string][],
     delete1: 'Puedes borrar una canción (con sus bucles) desde la lista, o todo de golpe en',
     deleteLink: 'Ajustes › Almacenamiento',
     delete2: '. También se borra todo si eliminas los datos de este sitio en la configuración del navegador.',
-    noTrackingTitle: 'Sin cuentas, sin analítica, sin cookies de seguimiento',
-    noTracking:
-      'WaveLoop no pide registro, no usa herramientas de analítica ni publicidad y no instala cookies de seguimiento. El almacenamiento local del navegador se usa solo para que la app funcione (guardar tus canciones, bucles y ajustes), por lo que no hace falta pedirte consentimiento para ello.',
+    analyticsTitle: 'Estadísticas de uso anónimas',
+    analytics1:
+      'Para saber qué partes de la app se usan y mejorarlas, WaveLoop envía estadísticas anónimas a Umami, una herramienta de analítica sin cookies. Se envía la página que abres (las de canciones, sin identificar cuál), y acciones como «se ha guardado un bucle» o «se ha cambiado la velocidad al 80 %», con datos generales como el formato del archivo o la duración redondeada.',
+    analytics2:
+      'Nunca se envían tus canciones, sus nombres ni los de tus bucles. Umami no instala cookies ni guarda tu dirección IP en las estadísticas: la usa de paso para contar visitas únicas y el país aproximado. Solo se cuenta en waveloop.nachodiaz.es. No hay publicidad ni se comparten datos con terceros para otros fines.',
+    analytics3: 'Puedes desactivarlo cuando quieras en',
+    analyticsLink: 'Ajustes › Acerca de',
+    analytics4: '. Más información en la',
+    analyticsPolicy: 'política de privacidad de Umami',
+    noCookies:
+      'WaveLoop no pide registro ni instala cookies. El almacenamiento local del navegador se usa solo para que la app funcione (guardar tus canciones, bucles y ajustes, incluida tu elección sobre las estadísticas).',
     hostingTitle: 'Alojamiento',
     hosting1:
       'La app se sirve desde Cloudflare Pages. Al abrirla, como en cualquier web, Cloudflare procesa datos técnicos de la conexión (como la dirección IP y el tipo de navegador) para entregarla y protegerla. Puedes consultar su',
@@ -338,7 +348,7 @@ export const es = {
     terms:
       'La app se ofrece tal cual, sin garantías de funcionamiento ininterrumpido. Haz copia de los bucles que te importen con «Exportar bucles»: si el navegador libera espacio o borras sus datos, se pierden. El diseño, el código y la marca WaveLoop pertenecen a su titular. Se aplica la legislación española.',
     updated: (d: string) => `Última actualización: ${d}.`,
-    date: '15 de diciembre de 2026',
+    date: '16 de diciembre de 2026',
   },
 }
 

@@ -9,6 +9,7 @@ import { Plus, CassetteTape, Pencil, Trash2, Search, Settings, Play } from 'luci
 import SiteFooter from '../components/SiteFooter.vue'
 import LangSwitch from '../components/LangSwitch.vue'
 import { m } from '../i18n'
+import { fileFormat, track } from '../analytics'
 
 const router = useRouter()
 const songs = ref<SongMeta[]>([])
@@ -30,7 +31,7 @@ async function refresh() {
   loopCounts.value = await countLoopsBySong()
 }
 
-async function importFiles(files: FileList | File[]) {
+async function importFiles(files: FileList | File[], source: 'picker' | 'drop' | 'open-with' | 'demo') {
   const list = [...files].filter((f) => f.type.startsWith('audio/') || /\.(mp3|m4a|aac|wav|flac|ogg|opus|webm)$/i.test(f.name))
   if (!list.length) {
     toast(m.value.library.notAudio)
@@ -42,8 +43,10 @@ async function importFiles(files: FileList | File[]) {
     importing.value.push(f.name)
     try {
       last = await addSong(f)
+      track('song-add', { source, format: fileFormat(f.name), mb: f.size < 5e6 ? '<5' : f.size < 15e6 ? '5-15' : f.size < 50e6 ? '15-50' : '50+' })
     } catch (e) {
       toast(m.value.library.saveFailed(f.name, (e as Error).message))
+      track('song-error', { reason: 'save', format: fileFormat(f.name) })
     } finally {
       importing.value = importing.value.filter((n) => n !== f.name)
     }
@@ -60,7 +63,7 @@ async function tryDemo() {
   engine.ensureContext()
   try {
     const blob = await (await fetch('/demo/ejemplo.m4a')).blob()
-    await importFiles([new File([blob], m.value.library.demoName, { type: 'audio/mp4' })])
+    await importFiles([new File([blob], m.value.library.demoName, { type: 'audio/mp4' })], 'demo')
   } finally {
     loadingDemo.value = false
   }
@@ -68,7 +71,7 @@ async function tryDemo() {
 
 function onPick(e: Event) {
   const files = (e.target as HTMLInputElement).files
-  if (files) void importFiles(files)
+  if (files) void importFiles(files, 'picker')
   ;(e.target as HTMLInputElement).value = ''
 }
 
@@ -109,7 +112,7 @@ function onDrop(e: DragEvent) {
   e.preventDefault()
   dragDepth = 0
   dragging.value = false
-  if (e.dataTransfer?.files.length) void importFiles(e.dataTransfer.files)
+  if (e.dataTransfer?.files.length) void importFiles(e.dataTransfer.files, 'drop')
 }
 const prevent = (e: DragEvent) => e.preventDefault()
 
@@ -124,7 +127,7 @@ onMounted(() => {
   lq?.setConsumer(async (params) => {
     if (!params.files?.length) return
     const files = await Promise.all(params.files.map((h) => h.getFile()))
-    void importFiles(files)
+    void importFiles(files, 'open-with')
   })
 })
 onBeforeUnmount(() => {

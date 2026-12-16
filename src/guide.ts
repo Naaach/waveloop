@@ -81,7 +81,7 @@ export const GUIDES: Record<'es' | 'en', Guide> = {
       {
         h: 'Tus canciones no salen de tu dispositivo',
         p: [
-          'WaveLoop no sube nada a ningún servidor: el audio se abre y se procesa en tu navegador, y las canciones y bucles se guardan solo en tu dispositivo. No hay cuenta, ni anuncios, ni analítica.',
+          'WaveLoop no sube nada a ningún servidor: el audio se abre y se procesa en tu navegador, y las canciones y bucles se guardan solo en tu dispositivo. No hay cuenta, ni anuncios, ni cookies; solo estadísticas anónimas de uso que puedes desactivar en Ajustes.',
           'Puedes exportar tus bucles a un archivo para pasarlos a otro dispositivo (sin el audio).',
         ],
       },
@@ -180,7 +180,7 @@ export const GUIDES: Record<'es' | 'en', Guide> = {
       {
         h: 'Your songs stay on your device',
         p: [
-          'WaveLoop uploads nothing: audio is opened and processed in your browser, and songs and loops are stored only on your device. No account, no ads, no analytics.',
+          'WaveLoop uploads nothing: audio is opened and processed in your browser, and songs and loops are stored only on your device. No account, no ads, no cookies; only anonymous usage statistics that you can turn off in Settings.',
           'You can export your loops to a file to move them to another device (without the audio).',
         ],
       },

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { track } from './analytics'
 import { ui, dismissToast, toast } from './stores/ui'
 import { useRegisterSW } from 'virtual:pwa-register/vue'
 import { t, m } from './i18n'
@@ -6,7 +7,7 @@ import { watch } from 'vue'
 
 const { needRefresh, updateServiceWorker } = useRegisterSW()
 watch(needRefresh, (v) => {
-  if (v) toast(t().app.newVersion, { sticky: true, action: { label: t().app.reload, run: () => updateServiceWorker(true) } })
+  if (v) toast(t().app.newVersion, { sticky: true, action: { label: t().app.reload, run: () => (track('app-update'), updateServiceWorker(true)) } })
 })
 </script>
 

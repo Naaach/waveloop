@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { engine } from '../engine/AudioEngine'
+import { secondsBucket, track } from '../analytics'
 import { player, audioData, viewport, setMarkers, setA, setB, commitMarkers, seek, scheduleSave, playSelection } from '../stores/player'
 import { rangeMinMax, OVERVIEW_BINS } from '../waveform/peaks'
 import { STEPS, stepIndexFor, minorDivisions, decimalsFor, ticksIn, smoothstep } from '../waveform/ruler'
@@ -757,7 +758,10 @@ function onUp(e: PointerEvent) {
   if ((mode === 'select' || mode === 'marker' || mode === 'band') && !settings.seenHint) settings.seenHint = true
   if (mode === 'select' && e.pointerId === primaryId) {
     // Trozo marcado: suena en bucle. Demasiado corto = era un clic.
-    if (player.b - player.a >= 0.1) playSelection(player.a, player.b)
+    if (player.b - player.a >= 0.1) {
+      playSelection(player.a, player.b)
+      track('loop-mark', { input: e.pointerType || 'mouse', seconds: secondsBucket(player.b - player.a) })
+    }
     else {
       setMarkers(selPrev[0], selPrev[1])
       seek(viewport.pxToTime(x))
@@ -787,7 +791,10 @@ function onUp(e: PointerEvent) {
     dragX = null
   } else if (mode === 'markerPending' || mode === 'bandPending') {
     // Toque sin arrastrar sobre A o B: abre el ajuste fino
-    if (mode === 'markerPending') ui.marker = which
+    if (mode === 'markerPending') {
+      ui.marker = which
+      track('marker-fine', { marker: which, from: 'wave' })
+    }
     mode = 'none'
   } else if (mode === 'markerPinch') {
     if (e.pointerId === primaryId) {
@@ -891,6 +898,7 @@ function zoomBy(f: number) {
   scheduleSave()
 }
 function zoomLoop() {
+  track('zoom-loop')
   viewport.zoomTo(player.a, player.b)
   lastInteraction = performance.now()
   scheduleSave()

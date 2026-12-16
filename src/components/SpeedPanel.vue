@@ -1,7 +1,14 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue'
 import { TrendingUp, Square } from 'lucide-vue-next'
-import { player, setRatePct, SPEED_STEPS, training, startTraining, stopTraining } from '../stores/player'
+import { player, setRatePct as applyPct, SPEED_STEPS, training, startTraining, stopTraining } from '../stores/player'
+import { trackSettled } from '../analytics'
+
+/** Cambiar la velocidad desde el panel (y contarlo una vez, con el valor final). */
+function setRatePct(v: number, via: 'step' | 'plusminus' = 'plusminus') {
+  applyPct(v)
+  trackSettled('speed', 'speed-change', () => ({ pct: Math.round(player.rate * 100), via }))
+}
 import RepeatButton from './RepeatButton.vue'
 import { m } from '../i18n'
 
@@ -62,7 +69,7 @@ const status = computed(() => {
     </div>
 
     <div class="keyrow steps" role="group" :aria-label="m.speed.quick">
-      <button v-for="s in SPEED_STEPS" :key="s" class="key tnum" :class="{ down: pct === s }" :aria-pressed="pct === s" @click="setRatePct(s)">{{ s }}</button>
+      <button v-for="s in SPEED_STEPS" :key="s" class="key tnum" :class="{ down: pct === s }" :aria-pressed="pct === s" @click="setRatePct(s, 'step')">{{ s }}</button>
     </div>
 
     <!-- Subir sola -->

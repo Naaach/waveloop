@@ -10,6 +10,7 @@ import TransportBar from '../components/TransportBar.vue'
 import LoopPanel from '../components/LoopPanel.vue'
 import SpeedPanel from '../components/SpeedPanel.vue'
 import MoreSheet from '../components/MoreSheet.vue'
+import { track } from '../analytics'
 import MarkerSheet from '../components/MarkerSheet.vue'
 import SiteFooter from '../components/SiteFooter.vue'
 import { m } from '../i18n'
@@ -17,6 +18,10 @@ import { m } from '../i18n'
 const props = defineProps<{ id: string }>()
 const router = useRouter()
 const moreOpen = ref(false)
+function openMore() {
+  moreOpen.value = true
+  track('more-open')
+}
 
 watch(
   () => props.id,
@@ -31,7 +36,7 @@ usePlayerShortcuts()
   <div class="player">
     <header class="top">
       <button class="flat back" :aria-label="m.player.backToSongs" @click="router.push('/')"><ChevronLeft /> {{ m.player.songs }}</button>
-      <button v-if="player.status !== 'error'" class="key small" :aria-label="m.more.title" @click="moreOpen = true"><SlidersHorizontal /> {{ m.more.open }}</button>
+      <button v-if="player.status !== 'error'" class="key small" :aria-label="m.more.title" @click="openMore"><SlidersHorizontal /> {{ m.more.open }}</button>
     </header>
 
     <div v-if="player.status === 'error'" class="plate error">

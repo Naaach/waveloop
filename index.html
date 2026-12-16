@@ -33,6 +33,17 @@
     <meta name="apple-mobile-web-app-title" content="WaveLoop" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <!-- Estadísticas anónimas sin cookies (Umami). Solo en el dominio principal y sin
+         páginas automáticas: las páginas y eventos los manda src/analytics.ts. -->
+    <script
+      defer
+      src="https://cloud.umami.is/script.js"
+      data-website-id="3aa55bdd-a617-4446-ae7e-520624047891"
+      data-domains="waveloop.nachodiaz.es"
+      data-auto-track="false"
+      data-exclude-search="true"
+      data-exclude-hash="true"
+    ></script>
     <!-- Texto estático para buscadores y lectores sin JavaScript; con JavaScript la app lo sustituye al arrancar -->
     <script>document.documentElement.classList.add('js')</script>
     <style>

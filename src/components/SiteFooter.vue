@@ -5,6 +5,7 @@ import { m } from '../i18n'
 import LangSwitch from './LangSwitch.vue'
 import { GUIDES } from '../guide'
 import { settings } from '../stores/settings'
+import { track } from '../analytics'
 </script>
 
 <template>
@@ -18,7 +19,7 @@ import { settings } from '../stores/settings'
     <div class="right">
       <p class="made">
         {{ m.footer.local }} {{ m.footer.madeBy }}
-        <a :href="LEGAL.website" target="_blank" rel="noopener">{{ LEGAL.websiteLabel }}</a>
+        <a :href="LEGAL.website" target="_blank" rel="noopener" @click="track('outbound', { where: 'footer' })">{{ LEGAL.websiteLabel }}</a>
       </p>
       <LangSwitch />
     </div>

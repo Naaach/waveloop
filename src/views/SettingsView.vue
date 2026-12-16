@@ -7,6 +7,7 @@ import { buildLibraryFile, shareOrDownload } from '../data/loopFile'
 import { toast } from '../stores/ui'
 import PageHeader from '../components/PageHeader.vue'
 import SiteFooter from '../components/SiteFooter.vue'
+import { track } from '../analytics'
 import SlideSwitch from '../components/SlideSwitch.vue'
 import LangSwitch from '../components/LangSwitch.vue'
 import { m } from '../i18n'
@@ -47,6 +48,7 @@ async function exportAll() {
   const data = buildLibraryFile(songs, loops, states)
   const date = new Date().toISOString().slice(0, 10)
   await shareOrDownload(m.value.settings.backupFile(date), JSON.stringify(data, null, 2))
+  track('library-export', { loops: loops.length })
 }
 
 async function deleteAll() {
@@ -54,6 +56,7 @@ async function deleteAll() {
   if (!confirm(m.value.settings.deleteAllConfirm(songCount.value))) return
   for (const s of await listSongs()) await deleteSong(s.id)
   toast(m.value.settings.deletedAll)
+  track('data-delete')
   await refresh()
 }
 
@@ -187,6 +190,13 @@ function reset() {
           <span class="hint">{{ m.settings.aboutHint }}</span>
         </div>
         <button class="key small" @click="checkUpdate"><RefreshCw /> {{ m.settings.checkUpdate }}</button>
+      </div>
+      <div class="row">
+        <div class="text">
+          <span class="name">{{ m.settings.analytics }}</span>
+          <span class="hint">{{ m.settings.analyticsHint }}</span>
+        </div>
+        <SlideSwitch v-model="settings.analytics" :label="m.settings.analytics" />
       </div>
       <div class="row links">
         <RouterLink to="/atajos">{{ m.footer.shortcuts }}</RouterLink>

@@ -6,6 +6,7 @@ import PageHeader from '../components/PageHeader.vue'
 import SiteFooter from '../components/SiteFooter.vue'
 import { GUIDES } from '../guide'
 import { settings } from '../stores/settings'
+import { track } from '../analytics'
 
 const g = computed(() => GUIDES[settings.locale] ?? GUIDES.es)
 </script>
@@ -15,7 +16,7 @@ const g = computed(() => GUIDES[settings.locale] ?? GUIDES.es)
     <PageHeader :title="g.h1" />
 
     <p class="lead">{{ g.intro }}</p>
-    <RouterLink to="/" class="key cta"><Play /> {{ g.cta }}</RouterLink>
+    <RouterLink to="/" class="key cta" @click="track('guide-cta', { lang: g.lang })"><Play /> {{ g.cta }}</RouterLink>
 
     <section v-for="b in g.blocks" :key="b.h">
       <h2>{{ b.h }}</h2>
